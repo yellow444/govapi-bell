@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import sys
 from tempfile import NamedTemporaryFile
 
 
 def read_snapshot(path):
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
+    data = json.loads(raw.decode("utf-8-sig"))
     try:
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
         if (type(data["schema"]) is not int or data["schema"] != 1 or
@@ -65,17 +67,22 @@ def export(output, snapshot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
-    parser.add_argument("--input", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--input", required=True, help="Snapshot path or - for stdin.")
+    parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     args = parser.parse_args()
-    if len({args.db.resolve(), args.input.resolve(), args.output.resolve()}) != 3:
+    paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p != "-")]
+    if len(set(paths)) != len(paths):
         parser.error("Database, source and export must have different paths.")
     try:
         added, snapshot = ingest(args.db, read_snapshot(args.input))
-        export(args.output, snapshot)
+        if args.output == "-":
+            print(json.dumps(snapshot, ensure_ascii=True))
+        else:
+            export(Path(args.output), snapshot)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Bell: {error}\n")
-    print(f"Bell: added {added}, total {len(snapshot['items'])}")
+    print(f"Bell: added {added}, total {len(snapshot['items'])}",
+          file=sys.stderr if args.output == "-" else sys.stdout)
 
 
 if __name__ == "__main__":

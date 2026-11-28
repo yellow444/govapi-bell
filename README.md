@@ -20,6 +20,12 @@ To display this export in Core, clone both repositories as siblings and follow [
 
 The [single-organization guide](SINGLE_ORGANIZATION.md) covers archive isolation, repeat imports, verification in Core, and the checks to complete before connecting a provider.
 
+## Germany FIT-Connect TEST
+
+Core reads verified FIT-Connect submission events and passes a normalized snapshot to Bell for one local organization. Enable it with the [Germany setup in Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/de/README.md#connect-bell-for-one-test-organization). Bell receives event types, timestamps, and local references. OAuth credentials and provider case and submission IDs stay in Core.
+
+For local integrations, use `--input -` to read a snapshot from standard input and `--output -` to return the archived JSON on standard output. In stdout mode, import counts go to standard error. File input and export remain available.
+
 ## Feed contract
 
 A version 1 snapshot contains:
@@ -30,6 +36,6 @@ A version 1 snapshot contains:
 - `environment` as `demo`, `test`, or `prod`
 - `items` as an array of messages with non-blank string `id`, `subject`, and ISO 8601 `received_at` with a timezone
 
-The importer rejects a snapshot whose country, organization, or environment differs from the existing database. It exports the full archive after import. Core accepts only `demo` feeds for matching loaded plugins. Collecting data directly from an external system requires a separate authorized adapter.
+The importer rejects a snapshot whose country, organization, or environment differs from the existing database. It exports the full archive after import. Core accepts `demo` files for matching loaded plugins and can populate a Germany `test` archive through its authorized FIT-Connect adapter.
 
 The project follows the approach of [EPGU Bell](https://github.com/yellow444/epgu-bell), which has its own releases.
