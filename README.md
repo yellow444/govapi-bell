@@ -26,6 +26,8 @@ Core reads verified FIT-Connect submission events and passes a normalized snapsh
 
 For local integrations, use `--input -` to read a snapshot from standard input and `--output -` to return the archived JSON on standard output. In stdout mode, import counts go to standard error. File input and export remain available.
 
+Use `--db <archive> --read --output -` to read the latest 25 notification rows from an existing archive in read-only mode. The optional `--limit` accepts 1 to 100. [Core's local MCP server](https://github.com/yellow444/govapi-core/blob/main/MCP.md) uses this mode.
+
 ## Feed contract
 
 A version 1 snapshot contains:

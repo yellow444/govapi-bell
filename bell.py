@@ -54,6 +54,20 @@ def ingest(db, snapshot):
     }
 
 
+def read_archive(db, limit):
+    with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        scope = connection.execute(
+            "SELECT country, organization, environment FROM context WHERE id = 1"
+        ).fetchone()
+        if scope is None:
+            raise ValueError("The archive has no organization context.")
+        rows = connection.execute(
+            "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
+        ).fetchall()
+        return {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+
+
 def export(output, snapshot):
     with NamedTemporaryFile(dir=output.parent, mode="w", encoding="utf-8", delete=False) as temporary:
         path = Path(temporary.name)
@@ -67,22 +81,31 @@ def export(output, snapshot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
-    parser.add_argument("--input", required=True, help="Snapshot path or - for stdin.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--input", help="Snapshot path or - for stdin.")
+    mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
+    parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p != "-")]
+    if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
+        parser.error("--limit must be between 1 and 100 and requires --read.")
+    paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
     if len(set(paths)) != len(paths):
         parser.error("Database, source and export must have different paths.")
     try:
-        added, snapshot = ingest(args.db, read_snapshot(args.input))
+        if args.read:
+            snapshot = read_archive(args.db, args.limit or 25)
+        else:
+            added, snapshot = ingest(args.db, read_snapshot(args.input))
         if args.output == "-":
             print(json.dumps(snapshot, ensure_ascii=True))
         else:
             export(Path(args.output), snapshot)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Bell: {error}\n")
-    print(f"Bell: added {added}, total {len(snapshot['items'])}",
-          file=sys.stderr if args.output == "-" else sys.stdout)
+    if not args.read:
+        print(f"Bell: added {added}, total {len(snapshot['items'])}",
+              file=sys.stderr if args.output == "-" else sys.stdout)
 
 
 if __name__ == "__main__":
