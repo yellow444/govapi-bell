@@ -39,3 +39,9 @@ A version 1 snapshot contains:
 The importer rejects a snapshot whose country, organization, or environment differs from the existing database. It exports the full archive after import. Core accepts `demo` files for matching loaded plugins and can populate a Germany `test` archive through its authorized FIT-Connect adapter.
 
 The project follows the approach of [EPGU Bell](https://github.com/yellow444/epgu-bell), which has its own releases.
+
+## License
+
+Copyright 2026 GovAPI Hub contributors.
+
+GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and organizations can use, modify, and redistribute it, including for commercial projects, under the license terms.
