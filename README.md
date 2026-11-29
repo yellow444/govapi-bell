@@ -32,9 +32,13 @@ Use `--db <archive> --read --output -` to read the latest 25 notification rows f
 
 Use Bell with a configured local Core instance to check delivery of an existing notification in the United Kingdom or Canada. Each distinct delivery status that you observe gets one archive row with its first local observation time. A repeat lookup of the same status preserves the original row. See [Observe a Notify delivery](SINGLE_ORGANIZATION.md#5-observe-a-notify-delivery).
 
-## Feed contract
+## Provider events and receipts
 
 French dossier milestones, Czech ISDS delivery events and Finnish Suomi.fi outbound events can also be archived for a configured record. Bell preserves the timestamps supplied by each provider and deduplicates repeated reads. [Archive dated provider events](SINGLE_ORGANIZATION.md#6-archive-dated-provider-events)
+
+For Irish Revenue and Iceland's Digital Mailbox, use the bundled `receipt_snapshot.py` to match a saved operator receipt to a local alias. Pipe its output to `bell.py --input -`. Only the normalized outcome and local observation time enter the one-organization archive. [Irish customs receipts](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ie/README.md) · [Icelandic document registrations](https://github.com/yellow444/govapi-core/blob/main/docs/countries/is/README.md)
+
+## Feed contract
 
 A version 1 snapshot contains:
 

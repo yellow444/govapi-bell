@@ -1,0 +1,109 @@
+"""Prepare one redacted Bell observation from a saved Irish or Icelandic receipt."""
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import sys
+from xml.etree import ElementTree
+from uuid import UUID
+
+from bell import ORGANIZATION
+
+
+LOCAL_ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
+ROS = "{http://www.ros.ie/schemas/customs/messageacknowledgement/v1}"
+MAX_FILE_SIZE = 256 * 1024
+
+
+def local_text(path):
+    if path.resolve().is_relative_to(Path(__file__).resolve().parent):
+        raise ValueError("Keep raw receipts and mappings outside the Bell checkout.")
+    with path.open("rb") as source:
+        raw = source.read(MAX_FILE_SIZE + 1)
+    if len(raw) > MAX_FILE_SIZE:
+        raise ValueError("The input exceeds the single-receipt size limit.")
+    return raw.decode("utf-8-sig")
+
+
+def irish_receipt(raw, expected, alias):
+    tx = expected.get("transaction_id")
+    if not isinstance(tx, str) or str(UUID(tx)) != tx.lower() or tx.lower() == alias:
+        raise ValueError("Configure the original ROS transaction UUID.")
+    if "<!DOCTYPE" in raw or "<!ENTITY" in raw or "\x00" in raw:
+        raise ValueError("Unsupported receipt XML.")
+    root = ElementTree.fromstring(raw)
+    ids = root.findall(ROS + "TransactionId")
+    if root.tag != ROS + "MessageAcknowledgement" or len(ids) != 1 or (ids[0].text or "").lower() != tx.lower():
+        raise ValueError("Expected one ROS acknowledgement for the configured transaction.")
+    status = root.findall(ROS + "Status")
+    if len(status) != 1:
+        raise ValueError("The receipt has no single ROS status.")
+    message = status[0].findall(ROS + "MessageStatus")
+    transaction = status[0].findall(ROS + "TransactionIdStatus")
+    if len(message) != 1 or len(transaction) > 1:
+        raise ValueError("The receipt has an ambiguous ROS status.")
+    state = message[0].text
+    detail = transaction[0].text if transaction else None
+    if state == "ACCEPTED" and detail in (None, "ACCEPTED"):
+        return "submission-accepted", "Submission accepted for processing"
+    if state == "ACCEPTED" and detail in ("ALREADY ACCEPTED", "ALREADY_ACCEPTED"):
+        return "transaction-already-accepted", "Transaction previously accepted"
+    if state == "REJECTED" and detail in (None, "ERROR", "EXPIRED", "INVALID"):
+        return "submission-rejected", "Submission rejected"
+    raise ValueError("The ROS receipt contains an unknown status combination.")
+
+
+def icelandic_receipt(raw, expected, alias):
+    owner = expected.get("owner_kennitala")
+    document = expected.get("document_id")
+    if (not isinstance(owner, str) or not re.fullmatch(r"[0-9]{10}", owner) or
+            not isinstance(document, str) or not 1 <= len(document) <= 50 or
+            alias in (document.lower(), owner)):
+        raise ValueError("Configure the original document ID and owner kennitala under a separate alias.")
+    entries = json.loads(raw)
+    if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
+        raise ValueError("Provide a registration response containing exactly one result.")
+    row = entries[0]
+    if row.get("kennitala") != owner or row.get("documentId") != document:
+        raise ValueError("The registration response belongs to a different document or owner.")
+    if type(row.get("wantsPaper")) is not bool or type(row.get("success")) is not bool:
+        raise ValueError("Expected a document registration response with its success and paper preference fields.")
+    if row["success"]:
+        return "reference-registered", "Document reference registered"
+    return "registration-rejected", "Document registration rejected"
+
+
+def snapshot(config, alias, raw):
+    if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
+        raise ValueError("Provide a local organization mapping and a short receipt alias.")
+    country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
+    if (country not in ("ie", "is") or env not in ("test", "prod") or
+            not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
+        raise ValueError("Configure one organization alias, country and environment.")
+    references = config.get("references")
+    if not isinstance(references, dict) or not isinstance(references.get(alias), dict):
+        raise ValueError("Unknown receipt alias in this mapping.")
+    parse = irish_receipt if country == "ie" else icelandic_receipt
+    code, label = parse(raw, references[alias], alias)
+    item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
+            "received_at": datetime.now(timezone.utc).isoformat()}
+    return {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True, help="External organization and receipt mapping.")
+    parser.add_argument("--reference", required=True, help="Alias for a single operator-owned record.")
+    parser.add_argument("--input", type=Path, required=True, help="Original single-operation XML or JSON response.")
+    args = parser.parse_args()
+    try:
+        result = snapshot(json.loads(local_text(args.config)), args.reference, local_text(args.input))
+    except (OSError, ValueError, RecursionError, ElementTree.ParseError):
+        parser.exit(1, "Bell: could not match the local receipt and mapping to a supported operation.\n")
+    print(json.dumps(result, ensure_ascii=True))
+
+
+if __name__ == "__main__":
+    main()
