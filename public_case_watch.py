@@ -1,0 +1,40 @@
+"""Vocabulary shared by the local public-register reader and Bell's archive format."""
+
+import re
+
+
+PUBLIC_LABELS = {
+    "au": (
+        "Additional Information Requested", "Cancelled", "Deferred Commencement", "Determined",
+        "Determined (Approved)", "Determined (Deferred Commencement Consent)", "Determined (Refused)",
+        "In Progress", "On Exhibition", "Open", "Operational consent declined", "Operational consent issued",
+        "Operational consent requested", "Pending Court Appeal", "Pending Lodgement", "Refused", "Rejected",
+        "Returned", "Under Assessment", "Withdrawn",
+    ),
+    "nz": (
+        "Application Reassigned EPA", "Application Suspended", "Application Waiting s88", "Application at Hearing",
+        "Application in Process", "Application on Hold", "Awaiting assessment", "Issued - Active",
+        "Issued - Inactive", "Issued - s124 Continuance", "Obj or Appeal in Process",
+    ),
+    "ee": ("Draft discussion", "Collecting signatures", "In parliament", "With government", "Concluded"),
+    "dk": (
+        "1. (eneste) behandling/Forkastet", "1. (eneste) behandling/Vedtaget", "1. beh. afbrudt/udsat",
+        "1. beh./Henvist til udvalg", "2. beh. afbrudt/henvist til udvalg", "2. beh. afbrudt/udsat",
+        "2. beh./Bortfaldet", "2. beh./Forkastet", "2. beh/Vedtaget", "Beretning afgivet",
+        "Betænkning afgivet", "Bortfaldet", "Eneste behandling/Vedtaget", "Forkastet", "Fremsat",
+        "Fremsat/henvist til udvalg", "Tilbagetaget", "Vedtaget",
+    ),
+}
+
+
+def status_code(label):
+    text = label.casefold().replace("æ", "ae")
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
+PUBLIC_STATES = {country: {status_code(label): label for label in labels} for country, labels in PUBLIC_LABELS.items()}
+
+
+def fixed_alias(alias):
+    return (isinstance(alias, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", alias)
+            and alias != "public-example" and not re.fullmatch(r"(?:pan-|crc)?[0-9]+", alias))

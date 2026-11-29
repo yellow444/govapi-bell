@@ -14,13 +14,25 @@ from urllib.parse import urlencode
 
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+POST_RECEIPT_ENVIRONMENTS = {"jo": "prod", "pk": "test"}
+PUBLIC_COUNTRIES = ("au", "dk", "ee", "nz")
+TEST_MILESTONES = {"sk": ("eDesk delivery notice", "Delivery notice received"),
+                   "si": ("incoming tax authority reply", "Reply deposited")}
 
 
 def provider_snapshot(country, reference, organization, environment, port):
-    query = urlencode({"country": country, "reference": reference})
+    params = {"country": country, "reference": reference}
+    if country in PUBLIC_COUNTRIES:
+        from public_case_watch import PUBLIC_STATES, fixed_alias
+
+        if environment != "prod" or not fixed_alias(reference):
+            raise ValueError("Public register observations require prod and a fixed local alias.")
+        params["watch"] = "1"
+    query = urlencode(params)
+    path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
     connection = HTTPConnection("127.0.0.1", port, timeout=20)
     try:
-        connection.request("GET", "/api/provider-status?" + query, headers={"Accept": "application/json"})
+        connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
         if response.status != 200:
             raise ValueError(f"Core returned HTTP {response.status}. Check the local alias and provider access.")
@@ -35,7 +47,27 @@ def provider_snapshot(country, reference, organization, environment, port):
         connection.close()
     if not isinstance(status, dict):
         raise ValueError("Expected a provider status from Core.")
-    if country in ("gb", "ca"):
+    if country in PUBLIC_COUNTRIES:
+        code, binding = status.get("code"), status.get("binding")
+        if (status.get("environment") != "prod" or status.get("country") != country
+                or not isinstance(code, str) or code not in PUBLIC_STATES[country]
+                or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
+            raise ValueError("Core returned an unrecognized public observation.")
+        return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
+                "case_binding": (reference, binding),
+                "items": [{"id": f"watch:{reference}:{code}", "subject": f"{reference} · {PUBLIC_STATES[country][code]}",
+                           "received_at": datetime.now(timezone.utc).isoformat()}]}
+    if country == "pl":
+        if (environment != "test" or status.get("environment") != "TEST" or status.get("form") != "FA(3)"
+                or status.get("state") != "acknowledged" or status.get("operation") != reference
+                or not isinstance(status.get("completed_utc"), str)):
+            raise ValueError("This KSeF TEST operation has no matched UPO receipt.")
+        stamp = datetime.fromisoformat(status["completed_utc"])
+        if stamp.utcoffset() is None:
+            raise ValueError("The KSeF observation requires a time zone.")
+        items = [{"id": f"receipt:{reference}:upo-matched", "subject": f"{reference} · Invoice receipt matched",
+                  "received_at": stamp.astimezone(timezone.utc).isoformat()}]
+    elif country in ("gb", "ca"):
         state = status.get("state")
         if (status.get("kind") != "delivery" or not isinstance(state, str)
                 or not re.fullmatch(r"[a-z][a-z-]{0,39}", state)):
@@ -43,9 +75,10 @@ def provider_snapshot(country, reference, organization, environment, port):
         items = [{"id": f"notify:{reference}:{state}", "subject": f"Notify delivery · {reference} · {state}",
                   "received_at": datetime.now(timezone.utc).isoformat()}]
     else:
-        if country == "sk" and (status.get("kind") != "eDesk delivery notice"
-                                or status.get("environment") != "test" or environment != "test"):
-            raise ValueError("Use an eDesk notice from the configured Slovak FIX gateway.")
+        expected = TEST_MILESTONES.get(country)
+        if expected and (status.get("kind") != expected[0]
+                         or status.get("environment") != "test" or environment != "test"):
+            raise ValueError("Use a matching record from the configured test service.")
         if not isinstance(status.get("events"), list):
             raise ValueError("Core returned an invalid milestone list.")
         items = []
@@ -53,8 +86,8 @@ def provider_snapshot(country, reference, organization, environment, port):
             if not isinstance(event, dict) or not isinstance(event.get("timestamp"), str):
                 raise ValueError("The provider event has no timestamp.")
             label = event.get("type")
-            if country == "sk" and label != "Delivery notice received":
-                raise ValueError("Unknown Slovak delivery notice milestone.")
+            if expected and label != expected[1]:
+                raise ValueError("The milestone does not match the selected test service.")
             if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z][A-Za-z :\-]{0,79}", label):
                 raise ValueError("The provider event has an invalid label.")
             when = datetime.fromisoformat(event["timestamp"])
@@ -76,12 +109,17 @@ def read_snapshot(path):
         if (type(data["schema"]) is not int or data["schema"] != 1 or
                 not re.fullmatch(r"[a-z]{2}", country) or
                 not ORGANIZATION.fullmatch(organization) or
+                country in POST_RECEIPT_ENVIRONMENTS and environment != POST_RECEIPT_ENVIRONMENTS[country] or
                 environment not in ("demo", "test", "prod") or not isinstance(data["items"], list)):
             raise ValueError("Invalid snapshot context.")
+        if country in PUBLIC_COUNTRIES and environment != "demo":
+            raise ValueError("Read public register observations with --public-case.")
         for item in data["items"]:
             if any(not isinstance(item[key], str) or not item[key].strip()
                    for key in ("id", "subject", "received_at")):
                 raise ValueError("Each item requires id, subject and received_at.")
+            if country in PUBLIC_COUNTRIES and item["id"].startswith("watch:"):
+                raise ValueError("Read public register observations with --public-case.")
             if datetime.fromisoformat(item["received_at"]).tzinfo is None:
                 raise ValueError("received_at requires a time zone.")
     except (KeyError, TypeError) as error:
@@ -101,6 +139,13 @@ def ingest(db, snapshot):
         stored = connection.execute("SELECT country, organization, environment FROM context").fetchone()
         if tuple(stored) != scope:
             raise ValueError("The archive belongs to a different country, organization or environment.")
+        if scope[0] in PUBLIC_COUNTRIES and scope[2] == "prod":
+            alias, binding = snapshot["case_binding"]
+            connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
+            connection.execute("INSERT OR IGNORE INTO public_cases VALUES (?, ?)", (alias, binding))
+            existing = connection.execute("SELECT binding FROM public_cases WHERE alias = ?", (alias,)).fetchone()
+            if existing[0] != binding:
+                raise ValueError("This alias already tracks a different public record in this archive.")
         count_before = connection.total_changes
         connection.executemany("INSERT OR IGNORE INTO messages VALUES (?, ?, ?)", items)
         added = connection.total_changes - count_before
@@ -143,7 +188,10 @@ def main():
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
     mode.add_argument("--notify", choices=("gb", "ca"), help="Observe one Notify delivery status through local Core.")
-    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "sk"),
+    mode.add_argument("--public-case", choices=PUBLIC_COUNTRIES,
+                      help="Record the first observation of a fixed public case's published status.")
+    mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
+    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "sk", "si"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
@@ -152,18 +200,20 @@ def main():
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    country = args.notify or args.provider_events
+    country = "pl" if args.ksef_receipt else args.public_case or args.notify or args.provider_events
     if country:
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", args.reference or ""):
             parser.error("A provider lookup requires a valid local --reference alias.")
         if not ORGANIZATION.fullmatch(args.organization or "") or not args.environment:
             parser.error("A provider lookup requires a local --organization alias and --environment.")
+        if args.ksef_receipt and args.environment != "test":
+            parser.error("The KSeF receipt workflow requires --environment test.")
         if args.provider_events and args.environment != ("prod" if country == "fr" else "test"):
-            parser.error("Use prod for the French endpoint and test for Czech ISDS, Finnish QA or Slovak FIX.")
+            parser.error("Use prod for the French endpoint and test for Czech ISDS, Finnish QA, Slovak FIX or Slovenian beta.")
         if args.core_port is not None and not 1 <= args.core_port <= 65535:
             parser.error("--core-port must be between 1 and 65535.")
     elif any(value is not None for value in (args.reference, args.organization, args.environment, args.core_port)):
-        parser.error("Provider options require --notify or --provider-events.")
+        parser.error("Provider options require a provider lookup mode.")
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]

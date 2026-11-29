@@ -10,7 +10,11 @@ from xml.etree import ElementTree
 from uuid import UUID
 
 from bell import ORGANIZATION
+from dutch_case_notice import case_notice
+from fiscal_receipt import PROFILES as FISCAL_PROFILES, signed_event
+from invoice_exchange_receipt import jordanian_receipt, pakistani_receipt
 from mauritius_receipt import mauritian_receipt
+from panama_receipt import panamanian_receipt
 
 
 LOCAL_ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
@@ -123,25 +127,35 @@ def singapore_receipt(raw, expected, alias):
     return AGD_STATES[code]
 
 
-PARSERS = {"ie": irish_receipt, "is": icelandic_receipt, "sg": singapore_receipt, "mu": mauritian_receipt}
+PARSERS = {"ie": irish_receipt, "is": icelandic_receipt, "sg": singapore_receipt,
+           "mu": mauritian_receipt, "pa": panamanian_receipt, "jo": jordanian_receipt, "pk": pakistani_receipt}
 
 
-def snapshot(config, alias, raw):
+def snapshot(config, alias, raw, trust_profile=None):
     if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
         raise ValueError("Provide a local organization mapping and a short receipt alias.")
     country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
-    if (country not in PARSERS or env not in ("test", "prod") or
+    if ((country not in PARSERS and country not in FISCAL_PROFILES and country != "nl") or env not in ("test", "prod") or
             not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
         raise ValueError("Configure one organization alias, country and environment.")
     references = config.get("references")
     if not isinstance(references, dict) or not isinstance(references.get(alias), dict):
         raise ValueError("Unknown receipt alias in this mapping.")
-    if country == "mu":
-        code, label = PARSERS[country](raw, references[alias], alias, env)
+    if country in FISCAL_PROFILES:
+        item = signed_event(raw, references[alias], alias, country, env, trust_profile)
+    elif country == "nl":
+        if trust_profile is not None:
+            raise ValueError("Dutch notifications use the organization's existing trusted webhook.")
+        item = case_notice(raw, references[alias], alias)
     else:
-        code, label = PARSERS[country](raw, references[alias], alias)
-    item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
-            "received_at": datetime.now(timezone.utc).isoformat()}
+        if trust_profile is not None:
+            raise ValueError("This country does not use a fiscalization signing profile.")
+        if country in ("mu", "pa", "jo", "pk"):
+            code, label = PARSERS[country](raw, references[alias], alias, env)
+        else:
+            code, label = PARSERS[country](raw, references[alias], alias)
+        item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
+                "received_at": datetime.now(timezone.utc).isoformat()}
     return {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
 
 
@@ -150,9 +164,11 @@ def main():
     parser.add_argument("--config", type=Path, required=True, help="External organization and receipt mapping.")
     parser.add_argument("--reference", required=True, help="Alias for a single operator-owned record.")
     parser.add_argument("--input", type=Path, required=True, help="Original single-operation XML or JSON response.")
+    parser.add_argument("--trust-profile", type=Path, help="Independent external signer profile for Albania or Montenegro.")
     args = parser.parse_args()
     try:
-        result = snapshot(json.loads(local_text(args.config)), args.reference, local_text(args.input))
+        profile = json.loads(local_text(args.trust_profile)) if args.trust_profile else None
+        result = snapshot(json.loads(local_text(args.config)), args.reference, local_text(args.input), profile)
     except (OSError, ValueError, RecursionError, ElementTree.ParseError):
         parser.exit(1, "Bell: could not match the local receipt and mapping to a supported operation.\n")
     print(json.dumps(result, ensure_ascii=True))

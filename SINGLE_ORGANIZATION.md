@@ -78,3 +78,24 @@ python bell.py --db C:/govapi-local/cz.sqlite --provider-events cz --reference p
 ```
 
 Run the command again to pick up newly reported events. Bell stores each combination of alias, event label and provider timestamp once. The timestamp comes from the source event. On a provider error, the previous export stays available. Start Core with `--bell-feed C:/govapi-local/cz.json` in addition to its existing arguments. Read the matching events through **Notifications** or the bot tool `list_notifications`. Keep the same local alias bound to the same record for the lifetime of an archive. [Core setup](https://github.com/yellow444/govapi-core/blob/main/README.md#archive-dated-provider-events)
+
+Slovenian taxpayers can use `--provider-events si --environment test` for a dated reply from eDavki beta. [FURS operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/si/README.md)
+
+## 7. Import a response your organization already received
+
+Start with the original receipt or webhook body and the expected source record from your own system. Choose a neutral local alias and the guide for the specific provider. Each guide gives the exact mapping fields and states what the exported timestamp means.
+
+- [Netherlands · case status notifications](https://github.com/yellow444/govapi-core/blob/main/docs/countries/nl/README.md#import-a-municipal-case-notification)
+- [Albania and Montenegro · signed invoice registration](FISCAL_RECEIPTS.md)
+- [Panama · PAC authorization](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pa/README.md)
+- [Ireland · customs intake](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ie/README.md) and [Iceland · document references](https://github.com/yellow444/govapi-core/blob/main/docs/countries/is/README.md)
+- [Mauritius · fiscalisation](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mu/README.md) and [Singapore · government invoice tracking](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sg/README.md)
+- [Pakistan · FBR sandbox invoice-number response](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pk/README.md) and [Jordan · JoFotara invoice response](https://github.com/yellow444/govapi-core/blob/main/docs/countries/jo/README.md)
+
+## 8. Archive a Polish TEST receipt
+
+In the Poland plugin, copy the local alias of an acknowledged synthetic FA(3). Keep Core running and use `--ksef-receipt --environment test` in Bell. The archive records when GovAPI matched the source invoice to its UPO. Each local alias produces one notification even if the command runs again. Load the exported file in Core with `--bell-feed` for the Poland view and read-only MCP clients. [Commands for Core and Bell](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pl/KSEF_TEST.md#run-the-pilot)
+
+## Observe a public case
+
+Use `--public-case au|dk|ee|nz` to record the first observation of each distinct published status under a fixed local alias. The command reads one case through local Core, using `--environment prod`. To collect another observation, run the same command again. The local observation timestamp remains the same when the same status reappears. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/PUBLIC_STATUS_OBSERVATIONS.md)
