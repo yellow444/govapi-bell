@@ -14,7 +14,11 @@ from urllib.parse import urlencode
 
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
-POST_RECEIPT_ENVIRONMENTS = {"jo": "prod", "pk": "test"}
+POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "jo": "prod", "pk": "test"}
+CBMS_BILL_OUTCOMES = {
+    "bill-report-succeeded": "Bill reporting succeeded",
+    "bill-number-already-exists": "Bill number already exists",
+}
 PUBLIC_COUNTRIES = ("au", "dk", "ee", "nz")
 TEST_MILESTONES = {"sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
@@ -106,6 +110,8 @@ def read_snapshot(path):
     data = json.loads(raw.decode("utf-8-sig"))
     try:
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
+        if country == "np" and (environment not in ("test", "prod") or data.get("environment_source") != "operator-declared"):
+            raise ValueError("A CBMS receipt needs the operator's environment declaration.")
         if (type(data["schema"]) is not int or data["schema"] != 1 or
                 not re.fullmatch(r"[a-z]{2}", country) or
                 not ORGANIZATION.fullmatch(organization) or
@@ -120,7 +126,16 @@ def read_snapshot(path):
                 raise ValueError("Each item requires id, subject and received_at.")
             if country in PUBLIC_COUNTRIES and item["id"].startswith("watch:"):
                 raise ValueError("Read public register observations with --public-case.")
-            if datetime.fromisoformat(item["received_at"]).tzinfo is None:
+            if country == "np":
+                match = re.fullmatch(r"receipt:([a-z0-9][a-z0-9_-]{0,31}):([a-z-]+)", item["id"])
+                if (not match or match[2] not in CBMS_BILL_OUTCOMES
+                        or item["subject"] != f"{match[1]} · {CBMS_BILL_OUTCOMES[match[2]]}"):
+                    raise ValueError("Invalid CBMS bill observation.")
+            try:
+                timestamp = datetime.fromisoformat(item["received_at"])
+            except ValueError:
+                raise ValueError("Invalid observation timestamp.") from None
+            if timestamp.tzinfo is None:
                 raise ValueError("received_at requires a time zone.")
     except (KeyError, TypeError) as error:
         raise ValueError("Invalid snapshot document.") from error
@@ -139,6 +154,11 @@ def ingest(db, snapshot):
         stored = connection.execute("SELECT country, organization, environment FROM context").fetchone()
         if tuple(stored) != scope:
             raise ValueError("The archive belongs to a different country, organization or environment.")
+        if scope[0] == "np":
+            if snapshot.get("environment_source") != "operator-declared":
+                raise ValueError("A CBMS receipt needs the operator's environment declaration.")
+            connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
+            connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
         if scope[0] in PUBLIC_COUNTRIES and scope[2] == "prod":
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -151,10 +171,13 @@ def ingest(db, snapshot):
         added = connection.total_changes - count_before
         rows = [dict(row) for row in connection.execute("SELECT * FROM messages ORDER BY received_at DESC, id")]
         connection.commit()
-    return added, {
+    feed = {
         "schema": 1, "country": scope[0], "organization": scope[1],
         "environment": scope[2], "items": rows,
     }
+    if scope[0] == "np":
+        feed["environment_source"] = snapshot["environment_source"]
+    return added, feed
 
 
 def read_archive(db, limit):
@@ -168,7 +191,13 @@ def read_archive(db, limit):
         rows = connection.execute(
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
-        return {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if scope["country"] == "np":
+            profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
+            if profile is None or profile["source"] != "operator-declared":
+                raise ValueError("Missing CBMS environment declaration.")
+            feed["environment_source"] = profile["source"]
+        return feed
 
 
 def export(output, snapshot):

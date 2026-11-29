@@ -12,7 +12,8 @@ from uuid import UUID
 from bell import ORGANIZATION
 from dutch_case_notice import case_notice
 from fiscal_receipt import PROFILES as FISCAL_PROFILES, signed_event
-from invoice_exchange_receipt import jordanian_receipt, pakistani_receipt
+from invoice_exchange_receipt import jordanian_receipt, nepali_receipt, pakistani_receipt
+from ivorian_fne_receipt import ivorian_receipt
 from mauritius_receipt import mauritian_receipt
 from panama_receipt import panamanian_receipt
 
@@ -128,7 +129,8 @@ def singapore_receipt(raw, expected, alias):
 
 
 PARSERS = {"ie": irish_receipt, "is": icelandic_receipt, "sg": singapore_receipt,
-           "mu": mauritian_receipt, "pa": panamanian_receipt, "jo": jordanian_receipt, "pk": pakistani_receipt}
+           "mu": mauritian_receipt, "pa": panamanian_receipt, "jo": jordanian_receipt, "pk": pakistani_receipt,
+           "np": nepali_receipt, "ci": ivorian_receipt}
 
 
 def snapshot(config, alias, raw, trust_profile=None):
@@ -150,13 +152,19 @@ def snapshot(config, alias, raw, trust_profile=None):
     else:
         if trust_profile is not None:
             raise ValueError("This country does not use a fiscalization signing profile.")
-        if country in ("mu", "pa", "jo", "pk"):
+        if country in ("mu", "pa", "jo", "pk", "ci"):
             code, label = PARSERS[country](raw, references[alias], alias, env)
         else:
             code, label = PARSERS[country](raw, references[alias], alias)
         item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
                 "received_at": datetime.now(timezone.utc).isoformat()}
-    return {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
+    result = {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
+    if country == "np":
+        if any(org.casefold() == references[alias][field].casefold()
+               for field in ("seller_pan", "fiscal_year", "invoice_number")):
+            raise ValueError("Use a separate organization alias for CBMS.")
+        result["environment_source"] = "operator-declared"
+    return result
 
 
 def main():

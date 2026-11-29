@@ -44,6 +44,8 @@ Panama supports authorization receipts from an invoice certifier. Albania and Mo
 
 For Poland, archive a matched UPO from a synthetic FA(3) TEST operation. For the Netherlands, Jordan and Pakistan, import an authorized notification or invoice response already received by your organization. [Commands and country guides](SINGLE_ORGANIZATION.md#7-import-a-response-your-organization-already-received)
 
+For Nepal, match the outcome of one CBMS sale reporting attempt to the original request and an independent billing record. The source billing profile determines which environment the operator declares. [Nepal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/np/README.md)
+
 ## Feed contract
 
 A version 1 snapshot contains:
@@ -51,7 +53,7 @@ A version 1 snapshot contains:
 - `schema` as the JSON integer `1`
 - `country` as a two-letter lowercase ID such as `ru`
 - `organization` as a nonempty ID of up to 64 ASCII letters, digits, underscores, or hyphens, starting with a letter or digit
-- `environment` as `demo`, `test`, or `prod`
+- `environment` as `demo`, `test`, or `prod`. For Nepal, select `test` or `prod` and include `environment_source: "operator-declared"`.
 - `items` as an array of messages with non-blank string `id`, `subject`, and ISO 8601 `received_at` with a timezone
 
 The importer rejects a snapshot whose country, organization, or environment differs from the existing database. It exports the full archive after import. Core accepts `demo` files for matching loaded plugins and can populate a Germany `test` archive through its authorized FIT-Connect adapter.

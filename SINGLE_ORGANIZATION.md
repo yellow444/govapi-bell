@@ -91,6 +91,8 @@ Start with the original receipt or webhook body and the expected source record f
 - [Ireland · customs intake](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ie/README.md) and [Iceland · document references](https://github.com/yellow444/govapi-core/blob/main/docs/countries/is/README.md)
 - [Mauritius · fiscalisation](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mu/README.md) and [Singapore · government invoice tracking](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sg/README.md)
 - [Pakistan · FBR sandbox invoice-number response](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pk/README.md) and [Jordan · JoFotara invoice response](https://github.com/yellow444/govapi-core/blob/main/docs/countries/jo/README.md)
+- Côte d’Ivoire matches one DGI sales certification to the seller, reference and QR verification identifier on the issued invoice. [FNE TEST receipt guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ci/README.md)
+- [Nepal · CBMS sale reporting outcome](https://github.com/yellow444/govapi-core/blob/main/docs/countries/np/README.md) from a matched request and response, with the environment declared by the billing operator.
 
 ## 8. Archive a Polish TEST receipt
 

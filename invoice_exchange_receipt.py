@@ -1,11 +1,11 @@
-"""Read a saved single exchange for Pakistan FBR sandbox or Jordan JoFotara."""
+"""Read one saved FBR, JoFotara or Nepal CBMS invoice exchange."""
 
 from base64 import b64decode
 import json
 import re
 from uuid import UUID
 
-from bell import POST_RECEIPT_ENVIRONMENTS
+from bell import CBMS_BILL_OUTCOMES, POST_RECEIPT_ENVIRONMENTS
 
 
 def unique_fields(pairs):
@@ -17,7 +17,7 @@ def unique_fields(pairs):
     return data
 
 
-def saved_post(raw, endpoint):
+def saved_exchange(raw, endpoint):
     archive = json.loads(raw, object_pairs_hook=unique_fields)
     log = archive.get("log") if isinstance(archive, dict) else None
     entries = log.get("entries") if isinstance(log, dict) else None
@@ -35,10 +35,38 @@ def saved_post(raw, endpoint):
         body = b64decode(body, validate=True).decode("utf-8-sig")
     elif content.get("encoding") is not None:
         raise ValueError("Unsupported HTTP archive encoding.")
-    receipt = json.loads(body, object_pairs_hook=unique_fields)
+    return request, json.loads(body, object_pairs_hook=unique_fields)
+
+
+def saved_post(raw, endpoint):
+    _, receipt = saved_exchange(raw, endpoint)
     if not isinstance(receipt, dict):
         raise ValueError("Expected one JSON invoice response.")
     return receipt
+
+
+def nepali_receipt(raw, expected, alias):
+    request, code = saved_exchange(raw, "https://cbapi.ird.gov.np/api/bill")
+    post = request.get("postData")
+    if not isinstance(post, dict) or not isinstance(post.get("text"), str):
+        raise ValueError("The saved bill report needs its paired JSON request.")
+    media_type = post.get("mimeType", "application/json")
+    if not isinstance(media_type, str) or media_type.partition(";")[0].strip().lower() != "application/json":
+        raise ValueError("Expected a JSON bill report.")
+    bill = json.loads(post["text"], object_pairs_hook=unique_fields)
+    if not isinstance(bill, dict):
+        raise ValueError("Expected one bill in the recorded request.")
+    for field in ("seller_pan", "fiscal_year", "invoice_number"):
+        value = expected.get(field)
+        if (not isinstance(value, str) or not value.strip() or not value.isprintable()
+                or value.casefold() == alias or bill.get(field) != value):
+            raise ValueError("CBMS bill fields do not match the independent billing record.")
+    if not re.fullmatch(r"[0-9]+", expected["seller_pan"]) or type(code) is not int:
+        raise ValueError("Expected a seller PAN and an integer CBMS result.")
+    outcome = {200: "bill-report-succeeded", 101: "bill-number-already-exists"}.get(code)
+    if outcome is None:
+        raise ValueError("Unsupported CBMS bill report outcome.")
+    return outcome, CBMS_BILL_OUTCOMES[outcome]
 
 
 def pakistani_receipt(raw, expected, alias, environment):
