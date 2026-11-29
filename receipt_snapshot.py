@@ -18,6 +18,7 @@ from spanish_face_receipt import spanish_receipt
 from austrian_erv_receipt import erv_event
 from mauritius_receipt import mauritian_receipt
 from panama_receipt import panamanian_receipt
+from procurement_award import BULK_AWARD_PACKAGE_LIMIT, award_event
 
 
 LOCAL_ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
@@ -35,13 +36,13 @@ AGD_STATES = {
 }
 
 
-def local_text(path):
+def local_text(path, limit=MAX_FILE_SIZE):
     if path.resolve().is_relative_to(Path(__file__).resolve().parent):
         raise ValueError("Keep raw receipts and mappings outside the Bell checkout.")
     with path.open("rb") as source:
-        raw = source.read(MAX_FILE_SIZE + 1)
-    if len(raw) > MAX_FILE_SIZE:
-        raise ValueError("The input exceeds the single-receipt size limit.")
+        raw = source.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("The input exceeds this importer's size limit.")
     return raw.decode("utf-8-sig")
 
 
@@ -139,7 +140,7 @@ def snapshot(config, alias, raw, trust_profile=None):
     if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
         raise ValueError("Provide a local organization mapping and a short receipt alias.")
     country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
-    if ((country not in PARSERS and country not in FISCAL_PROFILES and country not in ("at", "do", "nl")) or env not in ("test", "prod") or
+    if ((country not in PARSERS and country not in FISCAL_PROFILES and country not in ("at", "do", "nl", "uy", "zm")) or env not in ("test", "prod") or
             not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
         raise ValueError("Configure one organization alias, country and environment.")
     references = config.get("references")
@@ -147,15 +148,18 @@ def snapshot(config, alias, raw, trust_profile=None):
         raise ValueError("Unknown receipt alias in this mapping.")
     if country in FISCAL_PROFILES:
         item = signed_event(raw, references[alias], alias, country, env, trust_profile)
-    elif country == "do":
+    elif country in ("do", "uy", "zm"):
         if trust_profile is not None or env != "prod":
-            raise ValueError("Use the public DGCP release and its prod profile.")
+            raise ValueError("Use a published procurement release and its prod profile.")
         if any(org.casefold() == str(references[alias].get(field, "")).casefold()
-               for field in ("ocid", "award_id", "supplier_id")):
+               for field in ("ocid", "award_id", "supplier_id", "supplier_identifier")):
             raise ValueError("Use a separate local organization alias for the award.")
-        from dominican_procurement_award import award_event
+        if country == "zm":
+            from zambian_procurement_award import zambian_award_event
 
-        item = award_event(raw, references[alias], alias, env)
+            item = zambian_award_event(raw, references[alias], alias, env)
+        else:
+            item = award_event(raw, references[alias], alias, env, country)
     elif country == "at":
         if any(org.casefold() == str(references[alias].get(field, "")).casefold()
                for field in ("sender_gln", "erv_code", "app_delivery_id", "zs_delivery_id")):
@@ -192,7 +196,9 @@ def main():
     args = parser.parse_args()
     try:
         profile = json.loads(local_text(args.trust_profile)) if args.trust_profile else None
-        result = snapshot(json.loads(local_text(args.config)), args.reference, local_text(args.input), profile)
+        config = json.loads(local_text(args.config))
+        limit = BULK_AWARD_PACKAGE_LIMIT if isinstance(config, dict) and config.get("country") in ("uy", "zm") else MAX_FILE_SIZE
+        result = snapshot(config, args.reference, local_text(args.input, limit), profile)
     except (OSError, ValueError, RecursionError, ElementTree.ParseError):
         parser.exit(1, "Bell: could not match the local receipt and mapping to a supported operation.\n")
     print(json.dumps(result, ensure_ascii=True))
