@@ -68,3 +68,13 @@ python .\bell.py --db $db --read --output -
 4. Run the observation command again when you want an update. Bell asks Core on `127.0.0.1:8765` to read the status. Pass `--core-port` if you run Core on a different port. Core uses the provider's read operation. Bell stores the local alias, delivery state and the UTC time it first saw that state. The provider ID, recipient, contents and credentials stay out of the Bell feed. [GOV.UK Notify message lookup](https://github.com/alphagov/notifications-tech-docs/blob/main/openapi/GET_data_for_message.json) · [GC Notify message lookup](https://documentation.notification.canada.ca/en/status.html)
 
 For example, observing `sending` twice and then `delivered` creates two records. These are local observations of message delivery. The archive cannot reconstruct transitions between checks. A filing decision or a webhook requires a separate source.
+
+## 6. Archive dated provider events
+
+Connect the provider in Core and choose the local alias of an existing record. France exposes dossier milestones through its normal service (`prod`). Czech ISDS and Finnish Suomi.fi expose outbound events through their test environments (`test`). Export each country, organization and environment to a separate local path outside both checkouts.
+
+```powershell
+python bell.py --db C:/govapi-local/cz.sqlite --provider-events cz --reference pilot-message --organization pilot --environment test --output C:/govapi-local/cz.json
+```
+
+Run the command again to pick up newly reported events. Bell stores each combination of alias, event label and provider timestamp once. The timestamp comes from the source event. On a provider error, the previous export stays available. Start Core with `--bell-feed C:/govapi-local/cz.json` in addition to its existing arguments. Read the matching events through **Notifications** or the bot tool `list_notifications`. Keep the same local alias bound to the same record for the lifetime of an archive. [Core setup](https://github.com/yellow444/govapi-core/blob/main/README.md#archive-dated-provider-events)

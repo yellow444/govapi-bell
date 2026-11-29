@@ -34,6 +34,8 @@ Use Bell with a configured local Core instance to check delivery of an existing 
 
 ## Feed contract
 
+French dossier milestones, Czech ISDS delivery events and Finnish Suomi.fi outbound events can also be archived for a configured record. Bell preserves the timestamps supplied by each provider and deduplicates repeated reads. [Archive dated provider events](SINGLE_ORGANIZATION.md#6-archive-dated-provider-events)
+
 A version 1 snapshot contains:
 
 - `schema` as the JSON integer `1`
