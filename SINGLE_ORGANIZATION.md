@@ -101,3 +101,7 @@ In the Poland plugin, copy the local alias of an acknowledged synthetic FA(3). K
 ## Observe a public case
 
 Use `--public-case au|dk|ee|nz` to record the first observation of each distinct published status under a fixed local alias. The command reads one case through local Core, using `--environment prod`. To collect another observation, run the same command again. The local observation timestamp remains the same when the same status reappears. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/PUBLIC_STATUS_OBSERVATIONS.md)
+
+## Procurement and delivery records
+
+For Ukraine, use `python bell.py --provider-events ua --reference my-complaint --organization pilot-office --environment prod --db "<archive.sqlite>" --output "<feed.json>"` while Core serves the local case mapping. Bell binds the alias to the original published tender or award complaint and archives only dated milestones. In Sweden, the corresponding `--provider-events se` workflow records the first local observation of a TEST mail distribution status. Spain imports a saved FACe supplier inquiry. Austria imports a signed confirmation of ERV delivery. [Ukraine](https://github.com/yellow444/govapi-core/blob/v0.7.0/docs/countries/ua/README.md) · [Sweden](https://github.com/yellow444/govapi-core/blob/v0.7.0/docs/countries/se/README.md) · [Spain](https://github.com/yellow444/govapi-core/blob/v0.7.0/docs/countries/es/README.md) · [Austria](https://github.com/yellow444/govapi-core/blob/v0.7.0/docs/countries/at/README.md)

@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
-POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "jo": "prod", "pk": "test"}
+POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
@@ -26,7 +26,7 @@ TEST_MILESTONES = {"sk": ("eDesk delivery notice", "Delivery notice received"),
 
 def provider_snapshot(country, reference, organization, environment, port):
     params = {"country": country, "reference": reference}
-    if country in PUBLIC_COUNTRIES:
+    if country in (*PUBLIC_COUNTRIES, "ua"):
         from public_case_watch import PUBLIC_STATES, fixed_alias
 
         if environment != "prod" or not fixed_alias(reference):
@@ -51,6 +51,15 @@ def provider_snapshot(country, reference, organization, environment, port):
         connection.close()
     if not isinstance(status, dict):
         raise ValueError("Expected a provider status from Core.")
+    if country == "se":
+        from swedish_mail_observation import distribution_observation
+
+        return distribution_observation(status, reference, organization, environment)
+    if country == "ua" and (status.get("environment") != "prod" or status.get("country") != "ua"
+                            or status.get("kind") != "Prozorro procurement complaint"
+                            or not isinstance(status.get("binding"), str)
+                            or not re.fullmatch(r"[0-9a-f]{64}", status["binding"])):
+        raise ValueError("Expected a published Prozorro complaint.")
     if country in PUBLIC_COUNTRIES:
         code, binding = status.get("code"), status.get("binding")
         if (status.get("environment") != "prod" or status.get("country") != country
@@ -78,6 +87,15 @@ def provider_snapshot(country, reference, organization, environment, port):
             raise ValueError("Core returned an invalid Notify delivery status.")
         items = [{"id": f"notify:{reference}:{state}", "subject": f"Notify delivery · {reference} · {state}",
                   "received_at": datetime.now(timezone.utc).isoformat()}]
+    elif country == "md":
+        state = status.get("state")
+        allowed = {"Pending", "Resolving", "Sending", "Sent", "Delivered", "Read", "Cancelling", "Cancelled", "Failed"}
+        if (environment != "test" or status.get("kind") != "MNotify TEST notification"
+                or not isinstance(state, str) or state not in allowed):
+            raise ValueError("Core returned an invalid MNotify TEST status.")
+        wire_state = state.casefold()
+        items = [{"id": f"notify:{reference}:{wire_state}", "subject": f"Notify delivery · {reference} · {wire_state}",
+                  "received_at": datetime.now(timezone.utc).isoformat()}]
     else:
         expected = TEST_MILESTONES.get(country)
         if expected and (status.get("kind") != expected[0]
@@ -90,6 +108,9 @@ def provider_snapshot(country, reference, organization, environment, port):
             if not isinstance(event, dict) or not isinstance(event.get("timestamp"), str):
                 raise ValueError("The provider event has no timestamp.")
             label = event.get("type")
+            if country == "ua" and label not in ("Complaint submitted", "Complaint decision recorded",
+                                                  "Complaint cancellation recorded"):
+                raise ValueError("Unrecognized Prozorro complaint milestone.")
             if expected and label != expected[1]:
                 raise ValueError("The milestone does not match the selected test service.")
             if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z][A-Za-z :\-]{0,79}", label):
@@ -101,8 +122,11 @@ def provider_snapshot(country, reference, organization, environment, port):
             digest = hashlib.sha256(f"{reference}|{label}|{stamp}".encode()).hexdigest()
             items.append({"id": f"event:{reference}:{digest}", "subject": f"{reference} · {label}",
                           "received_at": stamp})
-    return {"schema": 1, "country": country, "organization": organization,
-            "environment": environment, "items": items}
+    snapshot = {"schema": 1, "country": country, "organization": organization,
+                "environment": environment, "items": items}
+    if country == "ua":
+        snapshot["case_binding"] = (reference, status["binding"])
+    return snapshot
 
 
 def read_snapshot(path):
@@ -120,6 +144,8 @@ def read_snapshot(path):
             raise ValueError("Invalid snapshot context.")
         if country in PUBLIC_COUNTRIES and environment != "demo":
             raise ValueError("Read public register observations with --public-case.")
+        if country == "ua":
+            raise ValueError("Read published complaint milestones with --provider-events ua.")
         for item in data["items"]:
             if any(not isinstance(item[key], str) or not item[key].strip()
                    for key in ("id", "subject", "received_at")):
@@ -159,7 +185,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        if scope[0] in PUBLIC_COUNTRIES and scope[2] == "prod":
+        if scope[0] in (*PUBLIC_COUNTRIES, "ua") and scope[2] == "prod":
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
             connection.execute("INSERT OR IGNORE INTO public_cases VALUES (?, ?)", (alias, binding))
@@ -216,11 +242,11 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
-    mode.add_argument("--notify", choices=("gb", "ca"), help="Observe one Notify delivery status through local Core.")
+    mode.add_argument("--notify", choices=("gb", "ca", "md"), help="Observe one Notify delivery status through local Core.")
     mode.add_argument("--public-case", choices=PUBLIC_COUNTRIES,
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
-    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "sk", "si"),
+    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
@@ -237,8 +263,8 @@ def main():
             parser.error("A provider lookup requires a local --organization alias and --environment.")
         if args.ksef_receipt and args.environment != "test":
             parser.error("The KSeF receipt workflow requires --environment test.")
-        if args.provider_events and args.environment != ("prod" if country == "fr" else "test"):
-            parser.error("Use prod for the French endpoint and test for Czech ISDS, Finnish QA, Slovak FIX or Slovenian beta.")
+        if args.provider_events and args.environment != ("prod" if country in ("fr", "ua") else "test"):
+            parser.error("Use prod for France or Ukraine and test for the other provider event adapters.")
         if args.core_port is not None and not 1 <= args.core_port <= 65535:
             parser.error("--core-port must be between 1 and 65535.")
     elif any(value is not None for value in (args.reference, args.organization, args.environment, args.core_port)):

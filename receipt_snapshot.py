@@ -14,6 +14,8 @@ from dutch_case_notice import case_notice
 from fiscal_receipt import PROFILES as FISCAL_PROFILES, signed_event
 from invoice_exchange_receipt import jordanian_receipt, nepali_receipt, pakistani_receipt
 from ivorian_fne_receipt import ivorian_receipt
+from spanish_face_receipt import spanish_receipt
+from austrian_erv_receipt import erv_event
 from mauritius_receipt import mauritian_receipt
 from panama_receipt import panamanian_receipt
 
@@ -130,14 +132,14 @@ def singapore_receipt(raw, expected, alias):
 
 PARSERS = {"ie": irish_receipt, "is": icelandic_receipt, "sg": singapore_receipt,
            "mu": mauritian_receipt, "pa": panamanian_receipt, "jo": jordanian_receipt, "pk": pakistani_receipt,
-           "np": nepali_receipt, "ci": ivorian_receipt}
+           "np": nepali_receipt, "ci": ivorian_receipt, "es": spanish_receipt}
 
 
 def snapshot(config, alias, raw, trust_profile=None):
     if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
         raise ValueError("Provide a local organization mapping and a short receipt alias.")
     country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
-    if ((country not in PARSERS and country not in FISCAL_PROFILES and country != "nl") or env not in ("test", "prod") or
+    if ((country not in PARSERS and country not in FISCAL_PROFILES and country not in ("at", "do", "nl")) or env not in ("test", "prod") or
             not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
         raise ValueError("Configure one organization alias, country and environment.")
     references = config.get("references")
@@ -145,6 +147,20 @@ def snapshot(config, alias, raw, trust_profile=None):
         raise ValueError("Unknown receipt alias in this mapping.")
     if country in FISCAL_PROFILES:
         item = signed_event(raw, references[alias], alias, country, env, trust_profile)
+    elif country == "do":
+        if trust_profile is not None or env != "prod":
+            raise ValueError("Use the public DGCP release and its prod profile.")
+        if any(org.casefold() == str(references[alias].get(field, "")).casefold()
+               for field in ("ocid", "award_id", "supplier_id")):
+            raise ValueError("Use a separate local organization alias for the award.")
+        from dominican_procurement_award import award_event
+
+        item = award_event(raw, references[alias], alias, env)
+    elif country == "at":
+        if any(org.casefold() == str(references[alias].get(field, "")).casefold()
+               for field in ("sender_gln", "erv_code", "app_delivery_id", "zs_delivery_id")):
+            raise ValueError("Use a local organization alias for this archive.")
+        item = erv_event(raw, references[alias], alias, env, trust_profile)
     elif country == "nl":
         if trust_profile is not None:
             raise ValueError("Dutch notifications use the organization's existing trusted webhook.")
@@ -152,7 +168,7 @@ def snapshot(config, alias, raw, trust_profile=None):
     else:
         if trust_profile is not None:
             raise ValueError("This country does not use a fiscalization signing profile.")
-        if country in ("mu", "pa", "jo", "pk", "ci"):
+        if country in ("mu", "pa", "jo", "pk", "ci", "es"):
             code, label = PARSERS[country](raw, references[alias], alias, env)
         else:
             code, label = PARSERS[country](raw, references[alias], alias)
