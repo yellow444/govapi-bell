@@ -43,6 +43,9 @@ def provider_snapshot(country, reference, organization, environment, port):
         items = [{"id": f"notify:{reference}:{state}", "subject": f"Notify delivery · {reference} · {state}",
                   "received_at": datetime.now(timezone.utc).isoformat()}]
     else:
+        if country == "sk" and (status.get("kind") != "eDesk delivery notice"
+                                or status.get("environment") != "test" or environment != "test"):
+            raise ValueError("Use an eDesk notice from the configured Slovak FIX gateway.")
         if not isinstance(status.get("events"), list):
             raise ValueError("Core returned an invalid milestone list.")
         items = []
@@ -50,6 +53,8 @@ def provider_snapshot(country, reference, organization, environment, port):
             if not isinstance(event, dict) or not isinstance(event.get("timestamp"), str):
                 raise ValueError("The provider event has no timestamp.")
             label = event.get("type")
+            if country == "sk" and label != "Delivery notice received":
+                raise ValueError("Unknown Slovak delivery notice milestone.")
             if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z][A-Za-z :\-]{0,79}", label):
                 raise ValueError("The provider event has an invalid label.")
             when = datetime.fromisoformat(event["timestamp"])
@@ -138,7 +143,7 @@ def main():
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
     mode.add_argument("--notify", choices=("gb", "ca"), help="Observe one Notify delivery status through local Core.")
-    mode.add_argument("--provider-events", choices=("fr", "cz", "fi"),
+    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "sk"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
@@ -154,7 +159,7 @@ def main():
         if not ORGANIZATION.fullmatch(args.organization or "") or not args.environment:
             parser.error("A provider lookup requires a local --organization alias and --environment.")
         if args.provider_events and args.environment != ("prod" if country == "fr" else "test"):
-            parser.error("Use prod for the French endpoint and test for Czech ISDS or Finnish QA.")
+            parser.error("Use prod for the French endpoint and test for Czech ISDS, Finnish QA or Slovak FIX.")
         if args.core_port is not None and not 1 <= args.core_port <= 65535:
             parser.error("--core-port must be between 1 and 65535.")
     elif any(value is not None for value in (args.reference, args.organization, args.environment, args.core_port)):

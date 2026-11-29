@@ -71,7 +71,7 @@ For example, observing `sending` twice and then `delivered` creates two records.
 
 ## 6. Archive dated provider events
 
-Connect the provider in Core and choose the local alias of an existing record. France exposes dossier milestones through its normal service (`prod`). Czech ISDS and Finnish Suomi.fi expose outbound events through their test environments (`test`). Export each country, organization and environment to a separate local path outside both checkouts.
+Connect the provider in Core and choose the local alias of an existing record. France exposes dossier milestones through its normal service (`prod`). Czech ISDS and Finnish Suomi.fi expose outbound events through their test environments (`test`). For Slovakia set `--provider-events sk --environment test` with a FIX-bound gateway and an alias for the matching delivery notice. Bell uses the source's timestamp with its timezone. Export each country, organization and environment to a separate local path outside both checkouts.
 
 ```powershell
 python bell.py --db C:/govapi-local/cz.sqlite --provider-events cz --reference pilot-message --organization pilot --environment test --output C:/govapi-local/cz.json

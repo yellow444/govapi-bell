@@ -1,7 +1,7 @@
-"""Prepare one redacted Bell observation from a saved Irish or Icelandic receipt."""
+"""Prepare one redacted Bell observation from a supported operator receipt."""
 
 import argparse
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -10,11 +10,22 @@ from xml.etree import ElementTree
 from uuid import UUID
 
 from bell import ORGANIZATION
+from mauritius_receipt import mauritian_receipt
 
 
 LOCAL_ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 ROS = "{http://www.ros.ie/schemas/customs/messageacknowledgement/v1}"
 MAX_FILE_SIZE = 256 * 1024
+UBL = {
+    "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+    "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+}
+AGD_STATES = {
+    "AB": ("invoice-received", "Invoice received for validation"),
+    "IP": ("invoice-processing", "Invoice processing"),
+    "RE": ("invoice-rejected", "Invoice rejected"),
+    "PD": ("invoice-paid", "Invoice reported paid"),
+}
 
 
 def local_text(path):
@@ -27,13 +38,17 @@ def local_text(path):
     return raw.decode("utf-8-sig")
 
 
+def receipt_xml(raw):
+    if "<!DOCTYPE" in raw or "<!ENTITY" in raw or "\x00" in raw:
+        raise ValueError("Unsupported receipt XML.")
+    return ElementTree.fromstring(raw)
+
+
 def irish_receipt(raw, expected, alias):
     tx = expected.get("transaction_id")
     if not isinstance(tx, str) or str(UUID(tx)) != tx.lower() or tx.lower() == alias:
         raise ValueError("Configure the original ROS transaction UUID.")
-    if "<!DOCTYPE" in raw or "<!ENTITY" in raw or "\x00" in raw:
-        raise ValueError("Unsupported receipt XML.")
-    root = ElementTree.fromstring(raw)
+    root = receipt_xml(raw)
     ids = root.findall(ROS + "TransactionId")
     if root.tag != ROS + "MessageAcknowledgement" or len(ids) != 1 or (ids[0].text or "").lower() != tx.lower():
         raise ValueError("Expected one ROS acknowledgement for the configured transaction.")
@@ -75,18 +90,56 @@ def icelandic_receipt(raw, expected, alias):
     return "registration-rejected", "Document registration rejected"
 
 
+def single_ubl(parent, path):
+    matches = parent.findall(path, UBL)
+    if len(matches) != 1:
+        raise ValueError("Expected one UBL element.")
+    return matches[0]
+
+
+def singapore_receipt(raw, expected, alias):
+    root = receipt_xml(raw)
+    if (root.tag != "{urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2}ApplicationResponse"
+            or single_ubl(root, "cbc:CustomizationID").text != "urn:fdc:peppol.eu:poacc:trns:invoice_response:3"
+            or single_ubl(root, "cbc:ProfileID").text != "urn:fdc:peppol.eu:poacc:bis:invoice_response:3"):
+        raise ValueError("Expected a Peppol invoice response.")
+    for party, key in (("cac:SenderParty", "buyer_endpoint"), ("cac:ReceiverParty", "supplier_endpoint")):
+        endpoint = single_ubl(single_ubl(root, party), "cbc:EndpointID")
+        scheme, value = endpoint.get("schemeID"), endpoint.text
+        if (not scheme or not value or alias == value.lower()
+                or expected.get(key) != f"{scheme}:{value}"):
+            raise ValueError("Invoice response belongs to another participant.")
+    response = single_ubl(root, "cac:DocumentResponse")
+    document = single_ubl(response, "cac:DocumentReference")
+    invoice = single_ubl(document, "cbc:ID").text
+    issued = single_ubl(document, "cbc:IssueDate").text
+    if (not invoice or invoice.lower() == alias or invoice != expected.get("invoice_number")
+            or not issued or issued != expected.get("invoice_date") or date.fromisoformat(issued).isoformat() != issued
+            or single_ubl(document, "cbc:DocumentTypeCode").text != "380"):
+        raise ValueError("Invoice response belongs to another document.")
+    code = single_ubl(single_ubl(response, "cac:Response"), "cbc:ResponseCode").text
+    if code not in AGD_STATES:
+        raise ValueError("Unknown government invoice response status.")
+    return AGD_STATES[code]
+
+
+PARSERS = {"ie": irish_receipt, "is": icelandic_receipt, "sg": singapore_receipt, "mu": mauritian_receipt}
+
+
 def snapshot(config, alias, raw):
     if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
         raise ValueError("Provide a local organization mapping and a short receipt alias.")
     country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
-    if (country not in ("ie", "is") or env not in ("test", "prod") or
+    if (country not in PARSERS or env not in ("test", "prod") or
             not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
         raise ValueError("Configure one organization alias, country and environment.")
     references = config.get("references")
     if not isinstance(references, dict) or not isinstance(references.get(alias), dict):
         raise ValueError("Unknown receipt alias in this mapping.")
-    parse = irish_receipt if country == "ie" else icelandic_receipt
-    code, label = parse(raw, references[alias], alias)
+    if country == "mu":
+        code, label = PARSERS[country](raw, references[alias], alias, env)
+    else:
+        code, label = PARSERS[country](raw, references[alias], alias)
     item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
             "received_at": datetime.now(timezone.utc).isoformat()}
     return {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
