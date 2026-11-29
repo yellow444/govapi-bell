@@ -28,6 +28,10 @@ For local integrations, use `--input -` to read a snapshot from standard input a
 
 Use `--db <archive> --read --output -` to read the latest 25 notification rows from an existing archive in read-only mode. The optional `--limit` accepts 1 to 100. [Core's local MCP server](https://github.com/yellow444/govapi-core/blob/main/MCP.md) uses this mode.
 
+## GOV.UK Notify and GC Notify
+
+Use Bell with a configured local Core instance to check delivery of an existing notification in the United Kingdom or Canada. Each distinct delivery status that you observe gets one archive row with its first local observation time. A repeat lookup of the same status preserves the original row. See [Observe a Notify delivery](SINGLE_ORGANIZATION.md#5-observe-a-notify-delivery).
+
 ## Feed contract
 
 A version 1 snapshot contains:

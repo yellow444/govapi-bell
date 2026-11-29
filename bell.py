@@ -1,13 +1,46 @@
-"""Import an authorized JSON snapshot into an isolated local Bell archive."""
+"""Archive authorized notification snapshots or Notify delivery observations."""
 import argparse
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timezone
+from http.client import HTTPConnection, HTTPException
 import json
 from pathlib import Path
 import re
 import sqlite3
 import sys
 from tempfile import NamedTemporaryFile
+from urllib.parse import urlencode
+
+
+ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+
+
+def notify_snapshot(country, reference, organization, environment, port):
+    query = urlencode({"country": country, "reference": reference})
+    connection = HTTPConnection("127.0.0.1", port, timeout=20)
+    try:
+        connection.request("GET", "/api/provider-status?" + query, headers={"Accept": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError(f"Core returned HTTP {response.status}. Check the local alias and provider access.")
+        limit = 16 * 1024
+        body = response.read(limit + 1)
+        if len(body) > limit:
+            raise ValueError("The Core response exceeded the size limit.")
+        status = json.loads(body)
+    except (OSError, HTTPException, UnicodeError, json.JSONDecodeError):
+        raise ValueError("Could not read delivery status from local Core.") from None
+    finally:
+        connection.close()
+    if not isinstance(status, dict) or status.get("kind") != "delivery":
+        raise ValueError("Expected delivery status from the Core Notify adapter.")
+    state = status.get("state")
+    if not isinstance(state, str) or not re.fullmatch(r"[a-z][a-z-]{0,39}", state):
+        raise ValueError("Core returned an invalid delivery status.")
+    item = {"id": f"notify:{reference}:{state}", "subject": f"Notify delivery · {reference} · {state}",
+            "received_at": datetime.now(timezone.utc).isoformat()}
+    return {"schema": 1, "country": country, "organization": organization,
+            "environment": environment, "items": [item]}
 
 
 def read_snapshot(path):
@@ -17,7 +50,7 @@ def read_snapshot(path):
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
         if (type(data["schema"]) is not int or data["schema"] != 1 or
                 not re.fullmatch(r"[a-z]{2}", country) or
-                not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", organization) or
+                not ORGANIZATION.fullmatch(organization) or
                 environment not in ("demo", "test", "prod") or not isinstance(data["items"], list)):
             raise ValueError("Invalid snapshot context.")
         for item in data["items"]:
@@ -84,9 +117,23 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
+    mode.add_argument("--notify", choices=("gb", "ca"), help="Observe one Notify delivery status through local Core.")
+    parser.add_argument("--reference", help="Local Core notification alias for --notify.")
+    parser.add_argument("--organization", help="Local organization alias for --notify.")
+    parser.add_argument("--environment", choices=("test", "prod"), help="Environment of the configured Notify key.")
+    parser.add_argument("--core-port", type=int, help="Local Core HTTP port for --notify (default: 8765).")
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
+    if args.notify:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", args.reference or ""):
+            parser.error("--notify requires a valid local --reference alias.")
+        if not ORGANIZATION.fullmatch(args.organization or "") or not args.environment:
+            parser.error("--notify requires a local --organization alias and --environment.")
+        if args.core_port is not None and not 1 <= args.core_port <= 65535:
+            parser.error("--core-port must be between 1 and 65535.")
+    elif any(value is not None for value in (args.reference, args.organization, args.environment, args.core_port)):
+        parser.error("--reference, --organization, --environment and --core-port require --notify.")
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
@@ -96,7 +143,12 @@ def main():
         if args.read:
             snapshot = read_archive(args.db, args.limit or 25)
         else:
-            added, snapshot = ingest(args.db, read_snapshot(args.input))
+            if args.notify:
+                source = notify_snapshot(args.notify, args.reference, args.organization,
+                                         args.environment, args.core_port or 8765)
+            else:
+                source = read_snapshot(args.input)
+            added, snapshot = ingest(args.db, source)
         if args.output == "-":
             print(json.dumps(snapshot, ensure_ascii=True))
         else:

@@ -1,6 +1,6 @@
 # Use Bell for one organization
 
-This guide uses a synthetic notification export. Bell imports locally into SQLite and writes a JSON feed. It makes no network calls and does not mark provider messages as read.
+Steps 1 to 4 import a synthetic notification export locally into SQLite and write a JSON feed. Step 5 reads the delivery status of an existing Notify message through Core.
 
 ## 1. Prepare a separate archive
 
@@ -47,3 +47,24 @@ Open <http://127.0.0.1:8765>, select **Russia**, and check that both messages ap
 For a future official adapter, obtain the operator's permission for this organization and role. Check whether the provider distinguishes listing metadata, downloading a message, and acknowledging receipt. Confirm the effect of each action and use the approved TEST environment before implementing any network collection. Bell's local import has no effect on the source mailbox.
 
 **Acceptance:** one clean archive, two stable message IDs, zero new records on repeat, and a feed visible only in the matching Core demo. An archive-context error means you should select the correct database or create an isolated one.
+
+## 5. Observe a Notify delivery
+
+1. Select one authorized Notify service and an existing, queryable message within the service's retention period. Both providers use a test key on the regular service host for integration tests. Their smoke-test recipients return a placeholder ID that cannot be queried. [GOV.UK Notify testing](https://github.com/alphagov/notifications-tech-docs/blob/main/source/documentation/_testing.md) · [GC Notify testing](https://documentation.notification.canada.ca/en/testing.html)
+2. Configure Core with the appropriate manifest (`gb.json` or `ca.json`), service key and a local reference alias such as `delivery-check`. Keep this alias attached to the same message for the lifetime of the archive. Store the provider's notification ID in Core's local status configuration outside both repositories. Start Core and keep it running. [Core status configuration](https://github.com/yellow444/govapi-core/blob/main/README.md)
+3. From the Bell directory, run the following PowerShell commands. Choose a short local organization alias. Use `test` for messages produced with a test key and `prod` for an authorized live workflow. Match these settings to the service configured in Core.
+
+```powershell
+$country = 'gb' # Use 'ca' for GC Notify.
+$org = 'my-team'
+$environment = 'test'
+$directory = Join-Path $env:LOCALAPPDATA 'GovAPI/Bell'
+New-Item -ItemType Directory -Path $directory -Force | Out-Null
+$db = Join-Path $directory "$country-$org-$environment.sqlite"
+python .\bell.py --db $db --notify $country --reference delivery-check --organization $org --environment $environment --output -
+python .\bell.py --db $db --read --output -
+```
+
+4. Run the observation command again when you want an update. Bell asks Core on `127.0.0.1:8765` to read the status. Pass `--core-port` if you run Core on a different port. Core uses the provider's read operation. Bell stores the local alias, delivery state and the UTC time it first saw that state. The provider ID, recipient, contents and credentials stay out of the Bell feed. [GOV.UK Notify message lookup](https://github.com/alphagov/notifications-tech-docs/blob/main/openapi/GET_data_for_message.json) · [GC Notify message lookup](https://documentation.notification.canada.ca/en/status.html)
+
+For example, observing `sending` twice and then `delivered` creates two records. These are local observations of message delivery. The archive cannot reconstruct transitions between checks. A filing decision or a webhook requires a separate source.
