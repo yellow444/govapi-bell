@@ -80,6 +80,7 @@ PUBLIC_LABELS = {
     "bw": (BOTSWANA_APPROVAL,),
     "bb": ("Submitted", "Permitted"),
     "na": ("Under investigation", "Approved without conditions"),
+    "id": ("Verifikasi", "Selesai"),
     "in": (CCI_APPROVAL,),
     "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
