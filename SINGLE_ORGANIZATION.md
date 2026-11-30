@@ -153,3 +153,13 @@ For North Macedonia, `--public-case mk` observes a contract in the annual Bureau
 ## Tanzania procurement appeals
 
 To follow one published PPAA decision, start Core with the Tanzania plugin and a fixed local alias. Run `python bell.py --public-case tz --reference my-appeal --organization local-office --environment prod --db "<archive>" --output "<feed>"`. Bell records when your organization first finds the selected original document in the authority's annual register. Use that same alias in Core or MCP to read the observation. [Tanzania setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tz/README.md)
+
+## Senegal procurement appeals
+
+A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md)
+
+```sh
+python bell.py --public-case sn --reference my-appeal --organization my-office --environment prod --core-port 8765 --db /private/appeal.sqlite --output /private/appeal-feed.json
+```
+
+With the same configuration, a second poll adds zero events. Restart Core with the same local mapping and `--bell-feed /private/appeal-feed.json`. Read `list_notifications(country="sn", reference="my-appeal")`. The filing receipt date and decision date come from the PDF. The separate UTC observation time records when Bell first saw the ruling. Proof that the claimant received a notice requires a delivery record.
