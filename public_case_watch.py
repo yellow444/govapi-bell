@@ -77,7 +77,10 @@ GREENBOOK_URL = "https://greenbook.nafdac.gov.ng/"
 CROATIA_UPHELD = "Constitutional complaint upheld in the published decision"
 CROATIA_SOURCE = "Narodne novine · Constitutional Court of the Republic of Croatia"
 CROATIA_URL = "https://narodne-novine.nn.hr/"
-PUBLIC_SOURCES = {"cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+BAHRAIN_OPENED = "Financial Bid Opened"
+BAHRAIN_SOURCE = "Bahrain Tender Board · retained eTendering opening report"
+BAHRAIN_URL = "https://etendering.tenderboard.gov.bh/Tenders/publicDash"
+PUBLIC_SOURCES = {"bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -90,6 +93,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "cn": (CHINA_CLEARANCE,),
+    "bh": (BAHRAIN_OPENED,),
     "bw": (BOTSWANA_APPROVAL,),
     "hr": (CROATIA_UPHELD,),
     "ng": (GREENBOOK_ACTIVE,),

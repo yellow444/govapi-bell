@@ -26,7 +26,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "bb", "bw", "ch", "cn", "dk", "ee", "fi", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "mk", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
+PUBLIC_COUNTRIES = ("au", "bb", "bh", "bw", "ch", "cn", "dk", "ee", "fi", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "mk", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
 RW_RECEIPT = "Normal-sale receipt issued by the VSDC"
 TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certified"),
                    "no": ("Altinn TT02 correspondence", "Correspondence published"),
@@ -314,7 +314,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("bo", "hu", "jp", "rs", "rw", "kr", "cn", "ng") else rows[0][1]
+    return list(rows[0]) if country in ("bh", "bo", "hu", "jp", "rs", "rw", "kr", "cn", "ng") else rows[0][1]
 
 
 def ingest(db, snapshot):
@@ -334,7 +334,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        single_case = scope[0] in ("kr", "cn", "ng") or scope[0] in (*PILOT_ALIASES, "bo", "hu", "jp", "rs", "rw") and scope[2] == "test"
+        single_case = scope[0] in ("bh", "kr", "cn", "ng") or scope[0] in (*PILOT_ALIASES, "bo", "hu", "jp", "rs", "rw") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -396,7 +396,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] in ("kr", "cn", "ng") or scope["country"] in (*PILOT_ALIASES, "bo", "hu", "jp", "rs", "rw") and scope["environment"] == "test":
+        if scope["country"] in ("bh", "kr", "cn", "ng") or scope["country"] in (*PILOT_ALIASES, "bo", "hu", "jp", "rs", "rw") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "rw":
