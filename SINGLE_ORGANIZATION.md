@@ -93,6 +93,8 @@ For the Democratic Republic of the Congo, run `--provider-events cd --environmen
 
 Use a separate archive for each organization and case. A Greek development ERP user can select `--provider-events gr --reference my-mydata-test --environment test`. A Philippine certification taxpayer can select `--provider-events ph --reference my-eis-invoice --environment test` for the original invoice outcome. For an ECAS certificate in the UAE, select `--public-case ae --reference my-product --environment prod`. [Greece](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gr/README.md) · [Philippines](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ph/EIS_CERTIFICATION.md) · [United Arab Emirates](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ae/README.md)
 
+For Niger, use `--provider-events ne --reference my-sale --organization local-office --environment test` with the database, output and Core port for that organization. Core checks the device exchange and independent print evidence. Use `demo` for the published example or `prod` for the organization's own authorized receipt. Poll twice and compare the device-local time with the first UTC observation. [Niger guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ne/README.md)
+
 ## 7. Import a response your organization already received
 
 Start with the original receipt or webhook body and the expected source record from your own system. Choose a neutral local alias and the guide for the specific provider. Each guide gives the exact mapping fields and states what the exported timestamp means.
