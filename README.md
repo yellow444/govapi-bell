@@ -67,3 +67,5 @@ Copyright 2026 GovAPI Hub contributors.
 GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and organizations can use, modify, and redistribute it, including for commercial projects, under the license terms.
 
 For South Africa, import a selected public award from an original National Treasury monthly eTenders file. Bell records when the organization first observed its active status. [GovAPI operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) · [National Treasury source](https://data.etenders.gov.za/Home/ReleasesFiles)
+
+For Guyana, use `--public-case gy` with a fixed local alias to archive the first observation of an EIA exemption notice published by the Environmental Protection Agency. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gy/README.md)
