@@ -117,3 +117,7 @@ Use `--public-case tr --reference my-merger --environment prod` against Core wit
 ## Republic of the Congo · SFEC sandbox
 
 Use `--provider-events cg --environment test --reference my-sfec-test` with a single organization and its own private database after Core has matched the synthetic invoice to SFEC's certification receipt. Bell archives the provider's certification time and preserves it on repeat reads. [SFEC setup and operator check](https://github.com/yellow444/govapi-core/blob/main/docs/countries/cg/README.md)
+
+## Rwanda · Retained Test VSDC receipt
+
+Use `--provider-events rw --reference my-receipt --environment test` for one organization's selected normal sale. Core checks an existing VSDC request, its response and the independently printed receipt. Bell keeps the device's local receipt time and its first UTC observation. The operator declares the installation's test environment. [Rwanda guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/rw/README.md)
