@@ -39,6 +39,9 @@ ZURICH_STATES = ("fixed - council", "external", "confirmed", "not contactable", 
 HELSINKI_SOURCE = "City of Helsinki · Helsinki feedback API · CC BY 4.0"
 HELSINKI_URL = "https://hri.fi/data/en_GB/dataset/helsingin-kaupungin-palauterajapinta"
 SRI_LANKA_RTI_ORDER = "RTI Commission order published"
+UGANDA_APPEAL_STATES = {"published": "PPDA Appeals Tribunal decision published",
+                        "struck out": "Application struck out in published Tribunal decision",
+                        "dismissed": "Application dismissed in published Tribunal decision"}
 KENYA_REVIEW_STATES = {"published": "Review Board decision published",
                        "struck out": "Review request struck out in published decision",
                        "dismissed": "Review request dismissed in published decision"}
@@ -69,6 +72,7 @@ PUBLIC_LABELS = {
     "vn": HUE_STATES,
     "tw": JOIN_STATES,
     "lk": (SRI_LANKA_RTI_ORDER,),
+    "ug": tuple(UGANDA_APPEAL_STATES.values()),
     "ke": tuple(KENYA_REVIEW_STATES.values()),
     "mv": tuple(MALDIVES_APPEALS.values()),
     "ch": ZURICH_STATES,

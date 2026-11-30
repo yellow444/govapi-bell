@@ -46,6 +46,8 @@ For a Sri Lankan RTI Commission order, use `--public-case lk` to record its firs
 
 In Kenya, `--public-case ke --environment prod` observes a published Procurement Administrative Review Board decision by fixed local alias. Bell records the observation time. Core reads the signed decision date from the same document. [Kenya setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ke/README.md)
 
+In Uganda, use `--public-case ug --environment prod` for one published PPDA Appeals Tribunal decision. Bell timestamps the observation. Read the order date and the available disposition through Core using the same alias. [Uganda setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ug/README.md)
+
 Slovenia's eDavki beta can also archive the timestamp of a matching reply deposited for the original filing. [Slovenia guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/si/README.md)
 
 Use `receipt_snapshot.py` to match a saved operator receipt to a local alias. Pipe its output to `bell.py --input -`. The archive records the normalized outcome and when Bell first saw it. [Irish customs receipts](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ie/README.md) · [Icelandic document registrations](https://github.com/yellow444/govapi-core/blob/main/docs/countries/is/README.md) · [Singapore government invoice responses](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sg/README.md) · [Mauritius fiscalisation receipts](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mu/README.md)
