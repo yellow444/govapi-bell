@@ -42,6 +42,8 @@ Use Bell with a configured local Core instance to check delivery of an existing 
 
 French dossier milestones, Czech ISDS delivery events and Finnish Suomi.fi outbound events can also be archived for a configured record. Bell preserves the timestamps supplied by each provider and deduplicates repeated reads. [Archive dated provider events](SINGLE_ORGANIZATION.md#6-archive-dated-provider-events)
 
+For a Portuguese FE-AP preproduction invoice, Bell can archive the monitor outcome and a separately matched supplier queue message. The latter carries the technical or buyer status and its document date. In Greece, Bell records the first local observation of a matched ERP invoice. [Portugal](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pt/README.md) · [Greece](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gr/README.md)
+
 For a public policy proposal from Taiwan's JOIN platform, select its fixed Core alias with `--public-case tw --environment prod`. Bell records the first local observation of a supported proposal milestone. [Taiwan setup and dates](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tw/README.md)
 
 For a public Huế municipal field report, use `--public-case vn --environment prod` with a fixed alias. Bell records when the organization first sees a received report, a declined intake or a published handling result. [Viet Nam setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/vn/README.md)
