@@ -12,6 +12,7 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
+import mdex_receipts as mdex
 import vies_observations as vies
 
 from public_case_watch import AZ_STATES, az_observation, sc_observation
@@ -49,10 +50,13 @@ TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certif
                    "si": ("incoming tax authority reply", "Reply deposited")}
 
 
-def provider_snapshot(country, reference, organization, environment, port, *, vat_receipt=False, ksef_buyer=False, by_import=False):
+def provider_snapshot(country, reference, organization, environment, port, *, vat_receipt=False, ksef_buyer=False, by_import=False, mdex_receipt=False):
     params = {"country": country, "reference": reference}
     eis_read = country == "ph" and environment == "test"
-    public_read = not by_import and country in PUBLIC_COUNTRIES and (country not in ("fi", "ph") or environment == "prod")
+    if mdex_receipt:
+        mdex.check_scope(country, reference, environment)
+        params["watch"] = "1"
+    public_read = not (by_import or mdex_receipt) and country in PUBLIC_COUNTRIES and (country not in ("fi", "ph") or environment == "prod")
     if country in ("ir", "ls"):
         from public_case_watch import fixed_alias
 
@@ -104,6 +108,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         connection.close()
     if not isinstance(status, dict):
         raise ValueError("Expected a provider status from Core.")
+    if mdex_receipt:
+        return mdex.observation(status, country, organization)
     if by_import:
         stamp, binding = status.get("receipt_time_local"), status.get("binding")
         if (status.get("country") != "by" or status.get("environment") != environment
@@ -653,6 +659,9 @@ def read_snapshot(path):
     data = json.loads(raw.decode("utf-8-sig"))
     try:
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
+        if (data.get("service") == mdex.SERVICE
+                or any(isinstance(item, dict) and str(item.get("id", "")).startswith("mdex:") for item in data["items"])):
+            raise ValueError("Use --mdex to read the matched TEST voyage receipt from local Core.")
         if data.get("service") == "vies":
             raise ValueError("Use --vies to record an explicit counterparty check from local Core.")
         if country in ("ir", "ls"):
@@ -787,6 +796,12 @@ def ingest(db, snapshot):
         stored = connection.execute("SELECT country, organization, environment FROM context").fetchone()
         if tuple(stored) != scope:
             raise ValueError("The archive belongs to a different country, organization or environment.")
+        if snapshot.get("service") == mdex.SERVICE:
+            report = mdex.save(connection, snapshot, new_context)
+            connection.commit()
+            return report
+        if not new_context and mdex.has_archive(connection):
+            raise ValueError("Use a separate database for MDEX and other country services.")
         if snapshot.get("service") == "vies":
             report = vies.save(connection, snapshot, new_context)
             connection.commit()
@@ -910,6 +925,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if mdex.has_archive(connection):
+            return mdex.archive(connection, feed)
         if vies.has_archive(connection):
             return {**feed, "service": "vies", "case_binding": vies.read_binding(connection)}
         pl_buyer = scope["country"] == "pl" and has_buyer_binding(connection)
@@ -944,6 +961,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
+    mode.add_argument("--mdex", choices=mdex.COUNTRIES, help="Record a retained CARICOM MDEX TEST voyage receipt.")
     mode.add_argument("--vies", choices=sorted(vies.ISSUERS),
                       help="Record one manual VIES check on an official TEST example or your own EU transaction counterparty.")
     mode.add_argument("--notify", choices=("gb", "ca", "md"), help="Observe one Notify delivery status through local Core.")
@@ -960,7 +978,7 @@ def main():
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    country = args.vies or args.public_case or args.notify or args.provider_events
+    country = args.mdex or args.vies or args.public_case or args.notify or args.provider_events
     if args.ksef_receipt or args.hmrc_vat_receipt:
         country = "pl" if args.ksef_receipt else "gb"
     if country:
@@ -985,6 +1003,8 @@ def main():
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
+    if args.mdex and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
+        parser.error("Keep the MDEX database and export outside the Bell checkout.")
     if args.vies and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
         parser.error("Keep the VIES database and export outside the Bell checkout.")
     if len(set(paths)) != len(paths):
@@ -998,7 +1018,8 @@ def main():
             elif country:
                 source = provider_snapshot(country, args.reference, args.organization, args.environment,
                                            args.core_port or 8765, vat_receipt=args.hmrc_vat_receipt,
-                                           ksef_buyer=args.provider_events == "pl", by_import=args.provider_events == "by")
+                                           ksef_buyer=args.provider_events == "pl", by_import=args.provider_events == "by",
+                                           mdex_receipt=bool(args.mdex))
             else:
                 source = read_snapshot(args.input)
             added, snapshot = ingest(args.db, source)

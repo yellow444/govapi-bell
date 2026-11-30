@@ -4,6 +4,8 @@ GovAPI Bell helps you answer “When did we first see this change?” A local su
 
 Bell also imports supported government notices. It stores the archive locally in SQLite and exports JSON for GovAPI Core and read-only MCP clients. Each archive belongs to one country, organization and environment.
 
+Voyage operators in Dominica, Grenada and Saint Lucia can archive a matched CARICOM MDEX TEST receipt with its processing outcome and the provider’s receipt-email indicator. [Set up a voyage receipt](SINGLE_ORGANIZATION.md#caricom-mdex-test-voyage-receipts)
+
 [Contribute an importer or fix](CONTRIBUTING.md) · [Public task board](https://github.com/users/yellow444/projects/7) · [Roadmap and goals](https://github.com/yellow444/govapi-core/blob/main/docs/project/ROADMAP.md)
 
 ## Quick start

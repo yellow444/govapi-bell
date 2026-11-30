@@ -165,6 +165,21 @@ python bell.py --public-case kh --environment prod --organization office --refer
 
 Bell records when the organization first observed the result in that saved pair. The checked example is CDC’s public specimen. The separate issued-certificate label has synthetic coverage and awaits a check by an authorized holder. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
 
+## CARICOM MDEX TEST voyage receipts
+
+A voyage operator can record the first local reading of one TEST arrival-manifest receipt for Dominica (`dm`), Grenada (`gd`) or Saint Lucia (`lc`). Core must already hold a submission receipt that matches the local operator and issued notice. The operator’s MDEX key and original notice stay with Core. [Core setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/dm/CARICOM_MDEX.md) · [MDEX API documentation](https://api.carimdex.org/docs/)
+
+1. In Core, choose the voyage destination and check `my-mdex-test`. A prepared voyage, an issued notice with an uncertain upload, or an unmatched receipt produces no Bell event.
+2. Run the command below with the same destination. Use a private database and export for this voyage. Running it again preserves the first observation time and adds zero messages.
+
+   ```bash
+   python bell.py --mdex dm --reference my-mdex-test --organization local-office --environment test --db /private/voyage.sqlite --output /private/voyage-feed.json
+   ```
+
+3. Restart Core with its original TEST journal and `--bell-feed /private/voyage-feed.json`. Read `list_notifications(country="dm", reference="my-mdex-test")`. The receipt's processing outcome is `SUCCESS`, `INCOMPLETE` or `FAILED`. The separate boolean `receipt_email_successful` records the provider’s email operation. Evidence that someone received or opened an email requires the recipient’s own mailbox.
+
+Each export identifies the `caricom-mdex` service. Keep national public-record observations and other voyages in their own archives. `--read` can reopen the Bell database without connecting to Core. An enrolled operator can compare a real TEST receipt with its original notice and controlled mailbox. Automated integration tests use a local transport replay.
+
 ## Andorra Ombudsman complaints
 
 For one existing applicant complaint, choose the 2022 report, the 2023 report, or both in Core. Bell records each selected edition once. With both reports present on the first poll, both observations share the local read time. The report year identifies the source period. Keep each complaint in its own archive. [Set up the complaint reader](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ad/OMBUDSMAN.md)
