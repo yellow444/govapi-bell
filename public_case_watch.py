@@ -132,7 +132,10 @@ COMPANY_STATES = {
     "pg": ("Registered", "Struck-Off", "Removed", "Suspended", "Void", "In Liquidation", "Liquidated",
            "Not Yet Re-Registered", "In Receivership", "Amalgamated", "Registered - In Removal"),
 }
-PUBLIC_SOURCES = {**COMPANY_REGISTERS, "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+TONGA_CT_LISTED = "Company listed in the Revenue consumption tax register"
+TONGA_CT_SOURCE = "Ministry of Revenue and Customs · CT Registration"
+
+PUBLIC_SOURCES = {**COMPANY_REGISTERS, "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -145,6 +148,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     **COMPANY_STATES,
+    "to": (TONGA_CT_LISTED,),
     "la": (LAOREG_LISTED,),
     "ae": (ECAS_ISSUED,),
     "ma": (ONSSA_APPROVAL, ONSSA_SUSPENDED),
