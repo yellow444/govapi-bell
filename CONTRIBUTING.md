@@ -2,6 +2,8 @@
 
 Bell accepts fixes, documentation and notification importers for a single organization. People and authorized coding agents can propose changes from a fork. The maintainer reviews the pull request. Contributions are submitted under [Apache-2.0](LICENSE) by a person or organization with the right to contribute them.
 
+Write guides, interface text and release notes in English. When an official notice uses a local term, keep the original wording alongside an English explanation so readers can recognize it.
+
 ## A good first fix
 
 If importing the same notice twice creates a duplicate, or a first-observed date appears as a provider decision date, make a small synthetic input that shows the problem. Include the expected event count and tell us what each timestamp represents. The [one-organization guide](SINGLE_ORGANIZATION.md) explains how to create and inspect a local archive.
