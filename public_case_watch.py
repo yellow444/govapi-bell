@@ -69,6 +69,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
     "tt": ("CEC issued", "Ack/RFI letter recorded", "Clarification letter recorded"),
     "tw": JOIN_STATES,

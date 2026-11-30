@@ -117,3 +117,7 @@ For an Israeli XPLAN case, use `--public-case il` with a fixed local alias. The 
 For a Philippine GPPB opinion or PCC decision, use a fixed local alias with `--public-case ph`. Bell returns its observation time. The status reader also returns the date on the PCC decision. [Philippines walkthrough](https://github.com/yellow444/govapi-core/blob/v0.10.0/docs/countries/ph/README.md)
 
 For North Macedonia, `--public-case mk` observes a contract in the annual Bureau file selected by the local alias. The archive records when your organization first saw the entry. Core returns the contract and Bureau dispatch dates separately. [Bureau file guide](https://github.com/yellow444/govapi-core/blob/v0.11.0/docs/countries/mk/README.md)
+
+## Tanzania procurement appeals
+
+To follow one published PPAA decision, start Core with the Tanzania plugin and a fixed local alias. Run `python bell.py --public-case tz --reference my-appeal --organization local-office --environment prod --db "<archive>" --output "<feed>"`. Bell records when your organization first finds the selected original document in the authority's annual register. Use that same alias in Core or MCP to read the observation. [Tanzania setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tz/README.md)
