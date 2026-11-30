@@ -36,6 +36,8 @@ XPLAN_STAGES = {
 
 
 PUBLIC_LABELS = {
+    "ph": ("Opinion listed without an applicability remark", "Opinion marked applicable",
+           "Opinion marked not applicable", "Opinion listed with remarks", "Commission decision published"),
     "il": tuple(XPLAN_STAGES.values()),
     "lv": ("Construction proposal", "Design conditions stage", "Pre-construction conditions stage",
            "Construction work", "Commissioning", "In service", "Proceedings ended"),
