@@ -167,3 +167,16 @@ Use `--public-case et --reference my-order --environment prod` with a ministry r
 ## Grenada · Insurance broker registration notices
 
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
+## United States · Chicago 311
+
+Configure a live Chicago 311 case under a private alias in Core. With Core running, record what the city currently publishes for that case.
+
+```sh
+python bell.py --public-case us --reference my-request --organization my-office --environment prod --core-port 8765 --db "<private-path>/chicago.sqlite" --output "<private-path>/chicago-feed.json"
+```
+
+Use one database per organization and case. Bell records the first local observation of each published status, including **Open**, **Completed**, **Canceled** and **Closed**. The first poll may already show a completed case. A later poll can add a newly seen status. Repeated polls retain its first observation time in UTC. The public dataset has its own update schedule, and applicant notification requires separate evidence. Polling a saved Core export cannot create a Bell event. [City of Chicago 311 Service Requests](https://data.cityofchicago.org/Service-Requests/311-Service-Requests/v6vf-nfxy)
+
+## Burkina Faso billing software approval
+
+Select an existing DGI application in Core. Bell records its approval date and the first time your organization observed the public decision, with one application per local archive. Run `python bell.py --public-case bf --reference my-software --organization my-office --environment prod --core-port <port> --db <local-db> --output <local-feed>`. After restarting Core with this feed, read it through the screen or MCP. A supplier can compare the result with its separate DGI notification. [Core setup and invoice verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bf/README.md)
