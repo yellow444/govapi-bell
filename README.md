@@ -171,6 +171,10 @@ Use `--public-case et --reference my-order --environment prod` with a ministry r
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
 ## United States · Chicago 311
 
+### National domain disputes
+
+Use the country code `fm`, `pw`, `so`, `tj`, `tm`, `tv` or `ve` with `--public-case` to retain the WIPO outcome for one configured domain and complainant. Run the same command with the same database to retain the original local observation time. The country guide lists the outcomes established for that jurisdiction. [WIPO setup and national guides](https://github.com/yellow444/govapi-core/blob/main/docs/countries/WIPO_DOMAIN_CASES.md)
+
 ### Qatar domain disputes
 
 Use `--public-case qa --reference my-domain --environment prod` with one organization alias, a dedicated local database and the WIPO case configured in Core. Bell records when the organization first observed the published outcome. The export includes a decision date for a transfer order and no date for an index-only termination. The archive describes publication evidence. The parties' direct communications and registry implementation remain separate. [WIPO Qatar procedure](https://www.wipo.int/en/web/amc/domain-name-disputes/cctld/qa/index) · [WIPO public case search](https://www.wipo.int/en/web/amc/domain-name-disputes/search/index)
