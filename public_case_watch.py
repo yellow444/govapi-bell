@@ -231,6 +231,18 @@ def kg_award_dates(value):
     return {"award_date": award.isoformat(), "compiled_release_date": compiled.isoformat()}
 
 
+SC_STATE = "Securities dealer licence surrender published"
+SC_SOURCE = "Seychelles Financial Services Authority · regulatory updates"
+SC_URL = "https://fsaseychelles.sc/media-corner/regulatory-updates"
+
+
+def sc_observation(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Expected the surrender effective date and the FSA publication date.")
+    effective, published = (date.fromisoformat(day).isoformat() for day in value.split("."))
+    return {"status": SC_STATE, "surrender_effective_on": effective, "notice_published_on": published}
+
+
 AZ_STATES = {"issued": "Payment institution licence issued", "revoked": "Payment institution licence revoked"}
 AZ_SOURCE = "Central Bank of Azerbaijan · payment institutions register"
 AZ_URL = "https://www.cbar.az/page-854/payment-institutions?language=en"
@@ -242,6 +254,28 @@ def az_observation(value):
     event, day = value.split(".")
     field = "licence_issue_date" if event == "issued" else "licence_revocation_date"
     return {"status": AZ_STATES[event], field: date.fromisoformat(day).isoformat()}
+
+
+MH_ACTIVE = "Corporation listed as Active in the RMI non-resident entity report"
+MH_SOURCE = "Republic of the Marshall Islands Corporate Registry · Non-Resident Entity Report"
+MH_URL = "https://resources.register-iri.com/CorpEntity/Corporate/Search"
+
+
+def mh_report_key(existence, as_of):
+    if (not isinstance(existence, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", existence)
+            or not isinstance(as_of, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", as_of)):
+        raise ValueError("Expected the RMI existence date and the report time in UTC.")
+    if date.fromisoformat(existence) > datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ").date():
+        raise ValueError("The existence date is later than the registry report.")
+    return existence + "." + as_of.replace(":", "_")
+
+
+def mh_observation(key):
+    existence, _, stamp = key.partition(".")
+    as_of = stamp.replace("_", ":")
+    if key != mh_report_key(existence, as_of):
+        raise ValueError("Expected the dated RMI registry report.")
+    return {"status": MH_ACTIVE, "existence_date": existence, "report_as_of": as_of}
 
 
 SZ_NOTICE = "ENPF named the selected supplier as best evaluated tenderer in its intention notice"
@@ -289,7 +323,7 @@ def bs_observation(value):
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -303,7 +337,9 @@ def public_attribution(country, environment):
 PUBLIC_LABELS = {
     "lc": (LC_MANAGED,),
     "kw": KW_EMONEY,
+    "sc": (SC_STATE,),
     "az": tuple(AZ_STATES.values()),
+    "mh": (MH_ACTIVE,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
     "lr": (LIBERIA_AWARD,),
