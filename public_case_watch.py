@@ -69,6 +69,9 @@ REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
+ECAS_ISSUED = "ECAS certificate listed in the Ministry register"
+ECAS_SOURCE = "UAE Ministry of Industry and Advanced Technology · Product Conformity Data"
+ECAS_URL = "https://moiat.gov.ae/en/open-data/product-conformity-data"
 ONSSA_APPROVAL = "Plant-food establishment approval listed in the selected ONSSA register"
 ONSSA_SUSPENDED = "Plant-food establishment approval marked suspended in the selected ONSSA register"
 ONSSA_SOURCE = "ONSSA · plant-food establishment approval register"
@@ -105,7 +108,7 @@ def bppa_dates(value):
 BAHRAIN_OPENED = "Financial Bid Opened"
 BAHRAIN_SOURCE = "Bahrain Tender Board · retained eTendering opening report"
 BAHRAIN_URL = "https://etendering.tenderboard.gov.bh/Tenders/publicDash"
-PUBLIC_SOURCES = {"ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -117,6 +120,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "ae": (ECAS_ISSUED,),
     "ma": (ONSSA_APPROVAL, ONSSA_SUSPENDED),
     "bd": (BANGLADESH_AWARD,),
     "cn": (CHINA_CLEARANCE,),
