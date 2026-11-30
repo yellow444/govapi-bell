@@ -165,6 +165,16 @@ python bell.py --public-case kh --environment prod --organization office --refer
 
 Bell records when the organization first observed the result in that saved pair. The checked example is CDC’s public specimen. The separate issued-certificate label has synthetic coverage and awaits a check by an authorized holder. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
 
+## Andorra Ombudsman complaints
+
+For one existing applicant complaint, choose the 2022 report, the 2023 report, or both in Core. Bell records each selected edition once. With both reports present on the first poll, both observations share the local read time. The report year identifies the source period. Keep each complaint in its own archive. [Set up the complaint reader](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ad/OMBUDSMAN.md)
+
+```bash
+python bell.py --public-case ad --reference my-complaint --organization local-office --environment prod --db /private/complaint.sqlite --output /private/complaint-feed.json
+```
+
+Add the second edition to the same dossier alias to retain the first observation and append that year's result. Restart Core with the same mapping and `--bell-feed /private/complaint-feed.json`. Read `list_notifications(country="ad", reference="my-complaint")` for the outcome, report year and local observation time. For individual notice delivery, consult the complainant's correspondence.
+
 ## Senegal procurement appeals
 
 A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md#follow-a-suppliers-procurement-appeal)

@@ -431,7 +431,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 if row != checked or checked["report_year"] <= previous:
                     raise ValueError("Expected distinct report years in ascending order.")
                 previous = checked["report_year"]
-                items.append({"id": f"raonador:{reference}:{value}", "subject": f"{reference} · {checked['status']}",
+                items.append({"id": f"raonador:{reference}:{value}",
+                              "subject": f"{reference} · {checked['report_year']} · {checked['status']}",
                               "received_at": observed_at})
             if PUBLIC_STATES[country][code] != history[-1]["status"]:
                 raise ValueError("The latest report and complaint outcome disagree.")
