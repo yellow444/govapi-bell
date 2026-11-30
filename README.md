@@ -172,3 +172,7 @@ python bell.py --public-case us --reference my-request --organization my-office 
 ```
 
 Use one database per organization and case. Bell records the first local observation of each published status, including **Open**, **Completed**, **Canceled** and **Closed**. The first poll may already show a completed case. A later poll can add a newly seen status. Repeated polls retain its first observation time in UTC. The public dataset has its own update schedule, and applicant notification requires separate evidence. Polling a saved Core export cannot create a Bell event. [City of Chicago 311 Service Requests](https://data.cityofchicago.org/Service-Requests/311-Service-Requests/v6vf-nfxy)
+
+## Burkina Faso billing software approval
+
+Select an existing DGI application in Core. Bell records its approval date and the first time your organization observed the public decision, with one application per local archive. Run `python bell.py --public-case bf --reference my-software --organization my-office --environment prod --core-port <port> --db <local-db> --output <local-feed>`. After restarting Core with this feed, read it through the screen or MCP. A supplier can compare the result with its separate DGI notification. [Core setup and invoice verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bf/README.md)
