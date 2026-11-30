@@ -12,6 +12,8 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
+import vies_observations as vies
+
 from public_case_watch import AZ_STATES, az_observation, sc_observation
 from public_case_watch import mh_report_key, MH_ACTIVE, BY_SPT_ACK, BY_SPT_ENVIRONMENTS, by_receipt_time, by_registration, bf_observation, GD_STATES, gd_observation, sn_observation, sz_publication, tl_publication, UZ_REISSUE, uz_observation
 from public_case_watch import lc_observation
@@ -626,6 +628,8 @@ def read_snapshot(path):
     data = json.loads(raw.decode("utf-8-sig"))
     try:
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
+        if data.get("service") == "vies":
+            raise ValueError("Use --vies to record an explicit counterparty check from local Core.")
         if country in ("ir", "ls"):
             raise ValueError(f"Read the selected invoice through --provider-events {country}.")
         if country == "np" and (environment not in ("test", "prod") or data.get("environment_source") != "operator-declared"):
@@ -758,6 +762,12 @@ def ingest(db, snapshot):
         stored = connection.execute("SELECT country, organization, environment FROM context").fetchone()
         if tuple(stored) != scope:
             raise ValueError("The archive belongs to a different country, organization or environment.")
+        if snapshot.get("service") == "vies":
+            report = vies.save(connection, snapshot, new_context)
+            connection.commit()
+            return report
+        if not new_context and vies.has_archive(connection):
+            raise ValueError("Use a separate database for VIES and other country services.")
         if scope[0] == "np":
             if snapshot.get("environment_source") != "operator-declared":
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
@@ -869,6 +879,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if vies.has_archive(connection):
+            return {**feed, "service": "vies", "case_binding": vies.read_binding(connection)}
         pl_buyer = scope["country"] == "pl" and has_buyer_binding(connection)
         if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
@@ -901,6 +913,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
+    mode.add_argument("--vies", choices=sorted(vies.ISSUERS),
+                      help="Record one manual VIES check on an official TEST example or your own EU transaction counterparty.")
     mode.add_argument("--notify", choices=("gb", "ca", "md"), help="Observe one Notify delivery status through local Core.")
     mode.add_argument("--public-case", choices=PUBLIC_COUNTRIES,
                       help="Record the first observation of a fixed public case's published status.")
@@ -915,7 +929,7 @@ def main():
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    country = args.public_case or args.notify or args.provider_events
+    country = args.vies or args.public_case or args.notify or args.provider_events
     if args.ksef_receipt or args.hmrc_vat_receipt:
         country = "pl" if args.ksef_receipt else "gb"
     if country:
@@ -940,13 +954,17 @@ def main():
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
+    if args.vies and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
+        parser.error("Keep the VIES database and export outside the Bell checkout.")
     if len(set(paths)) != len(paths):
         parser.error("Database, source and export must have different paths.")
     try:
         if args.read:
             snapshot = read_archive(args.db, args.limit or 25)
         else:
-            if country:
+            if args.vies:
+                source = vies.lookup(country, args.reference, args.organization, args.environment, args.core_port or 8765)
+            elif country:
                 source = provider_snapshot(country, args.reference, args.organization, args.environment,
                                            args.core_port or 8765, vat_receipt=args.hmrc_vat_receipt,
                                            ksef_buyer=args.provider_events == "pl", by_import=args.provider_events == "by")
