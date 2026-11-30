@@ -149,6 +149,16 @@ Use `--provider-events rw --reference my-receipt --environment test` for one org
 ## Peru · SUNAT summary receipts
 
 Use `--provider-events pe --reference daily-summary --environment test` for a summary and ticket configured in Core. After SUNAT returns a matching CDR, Bell records whether it accepted or rejected that summary, its receipt generation date and the organization's first observation in UTC. [Peru guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pe/README.md)
+## Lesotho · One online receipt
+
+Configure the signed acknowledgement, its original request and the RSL signing certificate in Core. With Core running, poll the private alias for one organization.
+
+```sh
+python bell.py --provider-events ls --reference my-receipt --organization my-office --environment test --core-port 8765 --db "<private-path>/receipt.sqlite" --output "<private-path>/receipt-feed.json"
+```
+
+The archive records the first local observation after Core verifies the acknowledgement. Repeated polls retain its original UTC time. Use the same environment and case mapping when opening that archive in Core. A specimen and its locally generated signer use the separate `specimen` environment. RSL’s published hash-only example and its offline file status route can be read through Core. [Lesotho guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ls/LEKUKA.md)
+
 
 ## Grenada · Insurance broker registration notices
 
