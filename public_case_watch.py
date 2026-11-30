@@ -70,6 +70,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "vn": HUE_STATES,
+    "tt": ("CEC issued", "Ack/RFI letter recorded", "Clarification letter recorded"),
     "tw": JOIN_STATES,
     "lk": (SRI_LANKA_RTI_ORDER,),
     "ug": tuple(UGANDA_APPEAL_STATES.values()),

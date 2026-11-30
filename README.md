@@ -82,6 +82,8 @@ For South Africa, import a selected public award from an original National Treas
 
 For Guyana, use `--public-case gy` with a fixed local alias to archive the first observation of an EIA exemption notice published by the Environmental Protection Agency. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gy/README.md)
 
+For Trinidad and Tobago, `--public-case tt` records the first time your organization sees certificate issuance, an Ack/RFI letter or a clarification letter on a fixed EMA clearance application. Core shows the date printed with the status. [EMA clearance guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tt/README.md)
+
 For a Zürich infrastructure report, use `--public-case ch` with a fixed city report alias. Bell records the first local observation for each municipal status. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ch/ZURICH_REPORTS.md)
 
 Use `--provider-events my` with `my-pilot-invoice` and `--environment test` to archive the validation time of the synthetic invoice submitted by the operator's Malaysia sandbox ERP. [MyInvois pilot](https://github.com/yellow444/govapi-core/blob/main/docs/countries/my/README.md)
