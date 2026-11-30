@@ -164,3 +164,13 @@ python bell.py --public-case kh --environment prod --organization office --refer
 ```
 
 Bell records when the organization first observed the result in that saved pair. The checked example is CDC’s public specimen. The separate issued-certificate label has synthetic coverage and awaits a check by an authorized holder. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
+
+## Senegal procurement appeals
+
+A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md#follow-a-suppliers-procurement-appeal)
+
+```sh
+python bell.py --public-case sn --reference my-appeal --organization my-office --environment prod --core-port 8765 --db /private/appeal.sqlite --output /private/appeal-feed.json
+```
+
+With the same configuration, a second poll adds zero events. Restart Core with the same local mapping and `--bell-feed /private/appeal-feed.json`. Read `list_notifications(country="sn", reference="my-appeal")`. The filing receipt date and decision date come from the PDF. The separate UTC observation time records when Bell first saw the ruling. Proof that the claimant received a notice requires a delivery record.
