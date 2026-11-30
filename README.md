@@ -149,3 +149,7 @@ Use `--provider-events rw --reference my-receipt --environment test` for one org
 ## Peru · SUNAT summary receipts
 
 Use `--provider-events pe --reference daily-summary --environment test` for a summary and ticket configured in Core. After SUNAT returns a matching CDR, Bell records whether it accepted or rejected that summary, its receipt generation date and the organization's first observation in UTC. [Peru guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pe/README.md)
+
+## Grenada · Insurance broker registration notices
+
+Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
