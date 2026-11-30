@@ -68,6 +68,9 @@ REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
+GHANA_AWARD = "Contract award approved for the selected supplier"
+GHANA_SOURCE = "Ghana Electronic Procurement System · contract award notice"
+GHANA_URL = "https://www.ghaneps.gov.gh/epps/viewAllAwardedContracts.do"
 CHINA_CLEARANCE = "Merger cleared without conditions in the SAMR weekly list"
 CHINA_SOURCE = "SAMR · retained weekly list of unconditional clearances"
 CHINA_URL = "https://www.samr.gov.cn/fldes/ajgs/wtjjz/index.html"
@@ -80,7 +83,7 @@ CROATIA_URL = "https://narodne-novine.nn.hr/"
 BAHRAIN_OPENED = "Financial Bid Opened"
 BAHRAIN_SOURCE = "Bahrain Tender Board · retained eTendering opening report"
 BAHRAIN_URL = "https://etendering.tenderboard.gov.bh/Tenders/publicDash"
-PUBLIC_SOURCES = {"bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -93,6 +96,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "cn": (CHINA_CLEARANCE,),
+    "gh": (GHANA_AWARD,),
     "bh": (BAHRAIN_OPENED,),
     "bw": (BOTSWANA_APPROVAL,),
     "hr": (CROATIA_UPHELD,),
