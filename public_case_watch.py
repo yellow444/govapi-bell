@@ -68,7 +68,10 @@ REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
-PUBLIC_SOURCES = {"bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+CROATIA_UPHELD = "Constitutional complaint upheld in the published decision"
+CROATIA_SOURCE = "Narodne novine · Constitutional Court of the Republic of Croatia"
+CROATIA_URL = "https://narodne-novine.nn.hr/"
+PUBLIC_SOURCES = {"hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -81,6 +84,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "bw": (BOTSWANA_APPROVAL,),
+    "hr": (CROATIA_UPHELD,),
     "bb": ("Submitted", "Permitted"),
     "na": ("Under investigation", "Approved without conditions"),
     "id": ("Verifikasi", "Selesai"),

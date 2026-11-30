@@ -26,7 +26,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "bb", "bw", "ch", "dk", "ee", "fi", "gy", "hn", "id", "il", "in", "ke", "lk", "lv", "mk", "mv", "na", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
+PUBLIC_COUNTRIES = ("au", "bb", "bw", "ch", "dk", "ee", "fi", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "mk", "mv", "na", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
 TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certified"),
                    "no": ("Altinn TT02 correspondence", "Correspondence published"),
                    "it": ("App IO sandbox message", "Sandbox message created"),
