@@ -10,7 +10,7 @@ from public_case_watch import COMPANY_REGISTERS
 
 class CompanyArchiveTests(unittest.TestCase):
     def test_first_observation_of_each_state_for_one_company(self):
-        for country in ("pg",):
+        for country in ("pg", "sb"):
             with self.subTest(country=country), TemporaryDirectory() as directory, patch("bell.HTTPConnection") as http:
                 db = Path(directory) / "company.db"
                 response = http.return_value.getresponse.return_value

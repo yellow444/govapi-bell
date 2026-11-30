@@ -127,10 +127,12 @@ BAHRAIN_SOURCE = "Bahrain Tender Board · retained eTendering opening report"
 BAHRAIN_URL = "https://etendering.tenderboard.gov.bh/Tenders/publicDash"
 COMPANY_REGISTERS = {
     "pg": ("Investment Promotion Authority · public entity search", "https://www.ipa.gov.pg/Corp/Search.aspx"),
+    "sb": ("Company Haus · operator-saved public company search", "https://www.solomonbusinessregistry.gov.sb/companies/how-to-search-companies/"),
 }
 COMPANY_STATES = {
     "pg": ("Registered", "Struck-Off", "Removed", "Suspended", "Void", "In Liquidation", "Liquidated",
            "Not Yet Re-Registered", "In Receivership", "Amalgamated", "Registered - In Removal"),
+    "sb": ("Registered", "Amalgamated", "Removed", "In Liquidation", "In Receivership"),
 }
 TONGA_CT_LISTED = "Company listed in the Revenue consumption tax register"
 TONGA_CT_SOURCE = "Ministry of Revenue and Customs · CT Registration"
