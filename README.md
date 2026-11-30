@@ -160,6 +160,10 @@ python bell.py --provider-events ls --reference my-receipt --organization my-off
 The archive records the first local observation after Core verifies the acknowledgement. Repeated polls retain its original UTC time. Use the same environment and case mapping when opening that archive in Core. A specimen and its locally generated signer use the separate `specimen` environment. RSL’s published hash-only example and its offline file status route can be read through Core. [Lesotho guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ls/LEKUKA.md)
 
 
+## Ethiopia · Receipt-book print orders
+
+Use `--public-case et --reference my-order --environment prod` with a ministry receipt-book order configured in Core. A local archive keeps the first observation of each explicit print status for that order. The observation time comes from Bell. Verify collection or an individual EIMS invoice separately. [Ethiopia guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/et/README.md)
+
 ## Grenada · Insurance broker registration notices
 
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
