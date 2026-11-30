@@ -51,6 +51,12 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
     params = {"country": country, "reference": reference}
     eis_read = country == "ph" and environment == "test"
     public_read = country in PUBLIC_COUNTRIES and (country not in ("fi", "ph") or environment == "prod")
+    if country == "ir":
+        from public_case_watch import fixed_alias
+
+        if environment not in ("specimen", "test", "prod") or not fixed_alias(reference):
+            raise ValueError("Select the declared Iranian invoice environment and a fixed alias.")
+        params["watch"] = "1"
     if public_read or country == "ua":
         from public_case_watch import PUBLIC_STATES, fixed_alias
 
@@ -355,6 +361,19 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         raise ValueError("Expected a published Prozorro complaint.")
     if country == "fi" and not public_read and status.get("kind") != "outbound message event":
         raise ValueError("Select a Suomi.fi QA outbound message for provider events.")
+    if country == "ir":
+        from public_case_watch import PUBLIC_STATES
+
+        code, binding = status.get("code"), status.get("binding")
+        if (status.get("country") != "ir" or status.get("environment") != environment
+                or status.get("environment_source") != "operator-declared" or not isinstance(code, str)
+                or code not in PUBLIC_STATES["ir"] or not isinstance(binding, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", binding)):
+            raise ValueError("The Iranian invoice response does not match the declared environment and record.")
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "environment_source": "operator-declared", "case_binding": (reference, binding),
+                "items": [{"id": f"watch:{reference}:{code}", "subject": f"{reference} · {PUBLIC_STATES['ir'][code]}",
+                           "received_at": datetime.now(timezone.utc).isoformat()}]}
     if public_read:
         code, binding = status.get("code"), status.get("binding")
         if (status.get("environment") != "prod" or status.get("country") != country
@@ -561,6 +580,8 @@ def read_snapshot(path):
     data = json.loads(raw.decode("utf-8-sig"))
     try:
         country, organization, environment = (data[key] for key in ("country", "organization", "environment"))
+        if country == "ir":
+            raise ValueError("Read the retained Iranian invoice through --provider-events ir.")
         if country == "np" and (environment not in ("test", "prod") or data.get("environment_source") != "operator-declared"):
             raise ValueError("A CBMS receipt needs the operator's environment declaration.")
         if (type(data["schema"]) is not int or data["schema"] != 1 or
@@ -599,7 +620,7 @@ def read_snapshot(path):
             raise ValueError("Read the SIAT batch using --provider-events bo.")
         if country == "hu":
             raise ValueError("Read NAV processing observations with --provider-events hu.")
-        if country in ("la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "kh", "tl", "sn"):
+        if country in ("la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn"):
             raise ValueError(f"Read the selected public record using --public-case {country}.")
         if country == "kr":
             raise ValueError("Read a KIPRISPlus document with --provider-events kr.")
@@ -652,7 +673,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("pl", "ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn", "ne", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "kh", "tl", "sn") else rows[0][1]
+    return list(rows[0]) if country in ("pl", "ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn", "ne", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn") else rows[0][1]
 
 
 def has_buyer_binding(connection):
@@ -680,7 +701,7 @@ def ingest(db, snapshot):
         pl_buyer = scope[0] == "pl" and "case_binding" in snapshot
         if scope[0] == "pl" and not new_context and pl_buyer != has_buyer_binding(connection):
             raise ValueError("Use separate archives for KSeF sender receipts and buyer observations.")
-        single_case = pl_buyer or scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "kh", "tl", "sn") or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope[2] == "test"
+        single_case = pl_buyer or scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn") or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -700,6 +721,9 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The sandbox milestone or its provider time changed.")
+        if scope[0] == "ir" and (scope[2] not in ("specimen", "test", "prod")
+                                 or snapshot.get("environment_source") != "operator-declared"):
+            raise ValueError("An Iranian invoice requires its declared capture environment.")
         if scope[0] == "ne" and snapshot.get("environment_source") != "operator-declared":
             raise ValueError("The MCF capture requires an explicit environment declaration.")
         if scope[0] in ("rw", "tn") and (scope[2] != "test" or snapshot.get("environment_source") != "operator-declared"):
@@ -717,7 +741,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
-        if scope[0] in ("sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case:
+        if scope[0] in ("ir", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The observation conflicts with the original archived record.")
@@ -742,7 +766,7 @@ def ingest(db, snapshot):
     if single_case:
         feed["case_binding"] = binding
     feed.update(public_attribution(scope[0], scope[2]))
-    if scope[0] in ("rw", "ne", "tn"):
+    if scope[0] in ("ir", "rw", "ne", "tn"):
         feed["environment_source"] = "operator-declared"
     if scope[0] == "np":
         feed["environment_source"] = snapshot["environment_source"]
@@ -762,10 +786,10 @@ def read_archive(db, limit):
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
         pl_buyer = scope["country"] == "pl" and has_buyer_binding(connection)
-        if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "kh", "tl", "sn") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
+        if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
-        if scope["country"] in ("rw", "ne", "tn"):
+        if scope["country"] in ("ir", "rw", "ne", "tn"):
             feed["environment_source"] = "operator-declared"
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
@@ -796,11 +820,11 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("ws", "vu", "bg", "bj", "cd", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "ne", "no", "pe", "ph", "pl", "pt", "ro", "rs", "rw", "tn", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("ir", "ws", "vu", "bg", "bj", "cd", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "ne", "no", "pe", "ph", "pl", "pt", "ro", "rs", "rw", "tn", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
-    parser.add_argument("--environment", choices=("test", "prod", "demo"), help="Use demo only for a Korean publisher example.")
+    parser.add_argument("--environment", choices=("test", "prod", "demo", "specimen"), help="Use specimen for an Iranian specification example.")
     parser.add_argument("--core-port", type=int, help="Local Core HTTP port (default: 8765).")
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
@@ -813,13 +837,15 @@ def main():
             parser.error("A provider lookup requires a valid local --reference alias.")
         if not ORGANIZATION.fullmatch(args.organization or "") or not args.environment:
             parser.error("A provider lookup requires a local --organization alias and --environment.")
+        if args.environment == "specimen" and country != "ir":
+            parser.error("Use specimen only for an Iranian taxpayer documentation example.")
         if args.public_case and args.environment != "prod":
             parser.error("Public observations require --environment prod.")
         if args.ksef_receipt and args.environment != "test":
             parser.error("The KSeF receipt workflow requires --environment test.")
         if args.environment == "demo" and country not in ("kr", "ne") or country == "kr" and args.environment == "test":
             parser.error("Use demo for a Korean or Niger example. Korean authorized records use prod.")
-        if args.provider_events and country not in ("kr", "ne") and args.environment != ("prod" if country in ("fr", "ua") else "test"):
+        if args.provider_events and country not in ("ir", "kr", "ne") and args.environment != ("prod" if country in ("fr", "ua") else "test"):
             parser.error("Use prod for France or Ukraine and test for the other provider event adapters.")
         if args.core_port is not None and not 1 <= args.core_port <= 65535:
             parser.error("--core-port must be between 1 and 65535.")
