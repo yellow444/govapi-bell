@@ -3,7 +3,40 @@
 import re
 
 
+XPLAN_STAGES = {
+    "סיום טיפול": "Processing completed",
+    "ביטול פרסום": "Publication cancelled",
+    "התכנית אושרה": "Plan approved",
+    "הערות והשגות הציבור": "Public comments and objections",
+    "קבלת תכנית": "Plan received",
+    "לא מולאו תנאים": "Conditions unmet",
+    "פרסום תיקון לפי 106 ב": "Publication of amendment under section 106(b)",
+    "פרסום הכנה": "Preparation notice published",
+    "פרסום אישור": "Approval notice published",
+    "התכנית פורסמה": "Plan published",
+    "הועברה לו. מקומית": "Transferred to local committee",
+    "טיפול בבקשה": "Application being processed",
+    "העברה להערות והשגות": "Referred for comments and objections",
+    "בתהליך אישור": "Approval in progress",
+    "בתהליך הפקדה": "Deposit in progress",
+    "אושרה הקלה": "Variance approved",
+    "פרסום תנאים": "Conditions published",
+    "התכנית נדחתה": "Plan rejected",
+    "קיום תנאי סף": "Threshold conditions met",
+    "דחיית תכנית": "Rejection of plan",
+    "תיקון תכנית": "Plan amendment",
+    "תסקיר סביבתי": "Environmental impact assessment",
+    "בתהליך פרסום": "Publication in progress",
+    "פרסום הבקשה": "Application published",
+    "החלטה בדיון": "Decision at hearing",
+    "טרום הפקדה": "Before deposit",
+    "פרסום הפקדה": "Deposit notice published",
+    "רישום התנגדויות לפי 106ב'": "Registering objections under section 106(b)"
+}
+
+
 PUBLIC_LABELS = {
+    "il": tuple(XPLAN_STAGES.values()),
     "lv": ("Construction proposal", "Design conditions stage", "Pre-construction conditions stage",
            "Construction work", "Commissioning", "In service", "Proceedings ended"),
     "au": (

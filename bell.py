@@ -19,7 +19,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "dk", "ee", "lv", "nz")
+PUBLIC_COUNTRIES = ("au", "dk", "ee", "il", "lv", "nz")
 TEST_MILESTONES = {"sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
 
