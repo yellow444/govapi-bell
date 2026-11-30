@@ -38,6 +38,10 @@ XPLAN_STAGES = {
 ZURICH_STATES = ("fixed - council", "external", "confirmed", "not contactable", "jurisdiction unk")
 HELSINKI_SOURCE = "City of Helsinki · Helsinki feedback API · CC BY 4.0"
 HELSINKI_URL = "https://hri.fi/data/en_GB/dataset/helsingin-kaupungin-palauterajapinta"
+SRI_LANKA_RTI_ORDER = "RTI Commission order published"
+MALDIVES_APPEALS = {"completed": "Decision document listed in Completed register",
+                   "ongoing": "Appeal listed in Ongoing register",
+                   "returned": "Appeal listed in Returned register"}
 
 
 JOIN_SOURCE = "National Development Council · JOIN public policy proposals"
@@ -47,6 +51,8 @@ JOIN_STATES = ("Endorsement threshold not reached", "Agency response published")
 
 PUBLIC_LABELS = {
     "tw": JOIN_STATES,
+    "lk": (SRI_LANKA_RTI_ORDER,),
+    "mv": tuple(MALDIVES_APPEALS.values()),
     "ch": ZURICH_STATES,
     "fi": ("PROCESSING", "READY"),
     "gy": ("EIA exemption notice published",),
