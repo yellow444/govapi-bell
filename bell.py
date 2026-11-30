@@ -106,6 +106,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                           "received_at": datetime.now(timezone.utc).isoformat()})
         else:
             raise ValueError("SUNAT has not returned a matched daily summary receipt.")
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "case_binding": (reference, binding), "items": items}
     if country == "bg":
         stamp = status.get("opened_at")
         binding = status.get("binding")
