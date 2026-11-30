@@ -180,3 +180,15 @@ Use one database per organization and case. Bell records the first local observa
 ## Burkina Faso billing software approval
 
 Select an existing DGI application in Core. Bell records its approval date and the first time your organization observed the public decision, with one application per local archive. Run `python bell.py --public-case bf --reference my-software --organization my-office --environment prod --core-port <port> --db <local-db> --output <local-feed>`. After restarting Core with this feed, read it through the screen or MCP. A supplier can compare the result with its separate DGI notification. [Core setup and invoice verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bf/README.md)
+
+## Record one VIES check for one organization
+
+A supplier can record a manual VAT registration check for a customer involved in its own qualifying cross-border transaction. Anyone can try the European Commission's public TEST examples. Start a matching Core checkout with the issuer plugin, for example `python serve.py --plugin plugins/de.json`. From the Bell checkout, run one check with a neutral organization alias and private output paths.
+
+```sh
+python bell.py --vies de --reference test-valid --environment test --organization my-office --db ../private/vies.sqlite --output ../private/vies.json
+```
+
+For the negative example, select `test-invalid` and use a separate database and export. Each database belongs to one organization, issuer, environment and counterparty. It keeps the result, the VIES check date and the first local observation time for that result on that date. Repeating the same observation preserves its original time. A service fault creates no observation. To reopen the archive offline, run `python bell.py --read --db ../private/vies.sqlite --output ../private/vies.json`.
+
+Connect the export with Core's `--vies-feed ../private/vies.json`. Select the same issuer and alias and use **Read local Bell observations**, or call `list_notifications(country="de", reference="test-valid", source="vies")` from MCP. Production archives require the supplier's privately configured alias and a separate operator-owned binding key. The key stays with Core. [VIES setup and key instructions](https://github.com/yellow444/govapi-core/blob/main/docs/countries/VIES_BELL.md)
