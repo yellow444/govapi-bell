@@ -307,6 +307,19 @@ BY_SOURCE = "Belarus MNS · State Register of Taxpayers"
 BY_URL = "https://grp.nalog.gov.by/grp/rest-api"
 
 
+BY_SPT_ACK = "MNS portal acknowledged the import declaration"
+BY_SPT_SOURCE = "Belarus MNS · SPT import acknowledgement"
+BY_SPT_URL = "https://nalog.gov.by/landing-traceability/"
+BY_SPT_ENVIRONMENTS = ("specimen", "test", "prod")
+
+
+def by_receipt_time(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{14}", value):
+        raise ValueError("Expected the local receipt time from the SPT acknowledgement.")
+    stamp = datetime.strptime(value, "%Y%m%d%H%M%S")
+    return {"status": BY_SPT_ACK, "receipt_time_local": stamp.isoformat(sep=" ")}
+
+
 def by_registration(day):
     if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
         raise ValueError("Expected the GRP registration date.")
@@ -375,7 +388,9 @@ PUBLIC_SOURCES = {"by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (S
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
-def public_attribution(country, environment):
+def public_attribution(country, environment, items=()):
+    if country == "by" and len(items) == 1 and items[0]["id"].startswith("spt-import:"):
+        return {"source": BY_SPT_SOURCE, "source_url": BY_SPT_URL, "environment_source": "operator-declared"}
     if environment == "prod" and country in PUBLIC_SOURCES:
         source, url = PUBLIC_SOURCES[country]
         return {"source": source, "source_url": url}
