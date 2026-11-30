@@ -68,10 +68,13 @@ REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
+CHINA_CLEARANCE = "Merger cleared without conditions in the SAMR weekly list"
+CHINA_SOURCE = "SAMR · retained weekly list of unconditional clearances"
+CHINA_URL = "https://www.samr.gov.cn/fldes/ajgs/wtjjz/index.html"
 CROATIA_UPHELD = "Constitutional complaint upheld in the published decision"
 CROATIA_SOURCE = "Narodne novine · Constitutional Court of the Republic of Croatia"
 CROATIA_URL = "https://narodne-novine.nn.hr/"
-PUBLIC_SOURCES = {"hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -83,6 +86,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "cn": (CHINA_CLEARANCE,),
     "bw": (BOTSWANA_APPROVAL,),
     "hr": (CROATIA_UPHELD,),
     "bb": ("Submitted", "Permitted"),
