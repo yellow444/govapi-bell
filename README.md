@@ -121,3 +121,7 @@ Use `--provider-events cg --environment test --reference my-sfec-test` with a si
 ## Rwanda · Retained Test VSDC receipt
 
 Use `--provider-events rw --reference my-receipt --environment test` for one organization's selected normal sale. Core checks an existing VSDC request, its response and the independently printed receipt. Bell keeps the device's local receipt time and its first UTC observation. The operator declares the installation's test environment. [Rwanda guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/rw/README.md)
+
+## Peru · SUNAT summary receipts
+
+Use `--provider-events pe --reference daily-summary --environment test` for a summary and ticket configured in Core. After SUNAT returns a matching CDR, Bell records whether it accepted or rejected that summary, its receipt generation date and the organization's first observation in UTC. [Peru guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pe/README.md)
