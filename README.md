@@ -1,6 +1,8 @@
 # GovAPI Bell
 
-GovAPI Bell is a local importer for structured notification exports. It stores the first message for each ID in SQLite and exports the archive as JSON. Each archive is bound to one country, organization, and environment.
+GovAPI Bell helps you answer “When did we first see this change?” A local supplier can keep the first observation of a public contract award. A buyer checking a supplier abroad can keep the first time its team saw the dates on a product certificate. Reading the same result again preserves that history. [Ghana award example](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gh/README.md) · [UAE certificate example](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ae/README.md)
+
+Bell also imports supported government notices. It stores the archive locally in SQLite and exports JSON for GovAPI Core and read-only MCP clients. Each archive belongs to one country, organization and environment.
 
 [Contribute an importer or fix](CONTRIBUTING.md) · [Public task board](https://github.com/users/yellow444/projects/7) · [Roadmap and goals](https://github.com/yellow444/govapi-core/blob/main/docs/project/ROADMAP.md)
 
