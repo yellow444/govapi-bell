@@ -4,6 +4,8 @@ import re
 
 
 PUBLIC_LABELS = {
+    "lv": ("Construction proposal", "Design conditions stage", "Pre-construction conditions stage",
+           "Construction work", "Commissioning", "In service", "Proceedings ended"),
     "au": (
         "Additional Information Requested", "Cancelled", "Deferred Commencement", "Determined",
         "Determined (Approved)", "Determined (Deferred Commencement Consent)", "Determined (Refused)",

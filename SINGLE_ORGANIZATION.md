@@ -102,6 +102,10 @@ In the Poland plugin, copy the local alias of an acknowledged synthetic FA(3). K
 
 Use `--public-case au|dk|ee|nz` to record the first observation of each distinct published status under a fixed local alias. The command reads one case through local Core, using `--environment prod`. To collect another observation, run the same command again. The local observation timestamp remains the same when the same status reappears. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/PUBLIC_STATUS_OBSERVATIONS.md)
 
+## Watch a Latvian construction case
+
+Map a specific public BIS case number to a local alias in Core. Use `--public-case lv --reference my-project --organization my-office --environment prod` when running Bell. After the first observation, running the same import again preserves the original timestamp. [End-to-end steps](https://github.com/yellow444/govapi-core/blob/v0.9.0/docs/countries/lv/README.md)
+
 ## Procurement and delivery records
 
 To follow a published procurement decision for one supplier in the Dominican Republic, Uruguay or Zambia, save the official OCDS release package locally. Configure the country, process, award and supplier identifiers as shown in the country guide. Run `receipt_snapshot.py` and import its output into the single-organization archive with `bell.py`. Core and MCP then return the award date and local alias. One award can name several suppliers. [Dominican Republic](https://github.com/yellow444/govapi-core/blob/v0.8.0/docs/countries/do/README.md) · [Uruguay](https://github.com/yellow444/govapi-core/blob/v0.8.0/docs/countries/uy/README.md) · [Zambia](https://github.com/yellow444/govapi-core/blob/v0.8.0/docs/countries/zm/README.md)
