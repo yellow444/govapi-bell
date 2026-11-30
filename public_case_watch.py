@@ -40,7 +40,13 @@ HELSINKI_SOURCE = "City of Helsinki · Helsinki feedback API · CC BY 4.0"
 HELSINKI_URL = "https://hri.fi/data/en_GB/dataset/helsingin-kaupungin-palauterajapinta"
 
 
+JOIN_SOURCE = "National Development Council · JOIN public policy proposals"
+JOIN_URL = "https://join.gov.tw/idea/index"
+JOIN_STATES = ("Endorsement threshold not reached", "Agency response published")
+
+
 PUBLIC_LABELS = {
+    "tw": JOIN_STATES,
     "ch": ZURICH_STATES,
     "fi": ("PROCESSING", "READY"),
     "gy": ("EIA exemption notice published",),
