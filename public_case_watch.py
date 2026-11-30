@@ -152,10 +152,25 @@ COMPANY_STATES = {
 TONGA_CT_LISTED = "Company listed in the Revenue consumption tax register"
 TONGA_CT_SOURCE = "Ministry of Revenue and Customs · CT Registration"
 
+BS_EDITION = "2026-10-23"
+BS_SOURCE = "Central Bank of The Bahamas · operator-saved supervised institutions register"
+BS_URL = "https://www.centralbankbahamas.com/bank-supervision/supervised-financial-institutions/supervised-financial-institutions-list-as-at-23-october-2026"
+BS_STATES = {"credit-union": "Credit union listed in the supervised institutions register",
+             "credit-union-in-liquidation": "Credit union marked In Liquidation in the supervised institutions register",
+             "electronic-money": "Electronic money service provider listed in the supervised institutions register"}
+
+
+def bs_observation(value):
+    kind, separator, edition = value.partition(".")
+    if not separator or kind not in BS_STATES or edition != BS_EDITION:
+        raise ValueError("Unknown Central Bank register edition or supervision entry.")
+    return {"status": BS_STATES[kind], "register_as_of": edition}
+
+
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -167,6 +182,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "bs": tuple(BS_STATES.values()),
     "xk": (KOSOVO_AWARD,),
     **COMPANY_STATES,
     "to": (TONGA_CT_LISTED,),
