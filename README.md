@@ -87,3 +87,5 @@ For Trinidad and Tobago, `--public-case tt` records the first time your organiza
 For a Zürich infrastructure report, use `--public-case ch` with a fixed city report alias. Bell records the first local observation for each municipal status. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ch/ZURICH_REPORTS.md)
 
 Use `--provider-events my` with `my-pilot-invoice` and `--environment test` to archive the validation time of the synthetic invoice submitted by the operator's Malaysia sandbox ERP. [MyInvois pilot](https://github.com/yellow444/govapi-core/blob/main/docs/countries/my/README.md)
+
+Keep the Malaysia feed and database outside Git. The export includes a local fingerprint that ties it to the submitted invoice. To upgrade an earlier feed offline, run `python bell.py --db "<original Bell database>" --read --output "<local feed>"`. Core checks this fingerprint whenever it displays a feed alongside an active pilot. A bound export can also be read on its own.

@@ -17,6 +17,7 @@ from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+MY_PILOT_ALIAS = "my-pilot-invoice"
 POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
@@ -193,6 +194,14 @@ def read_snapshot(path):
     return data
 
 
+def myinvois_archive_binding(connection):
+    rows = connection.execute("SELECT alias, binding FROM public_cases LIMIT 2").fetchall()
+    if (len(rows) != 1 or rows[0][0] != MY_PILOT_ALIAS or not isinstance(rows[0][1], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
+        raise ValueError("The Bell database has no unique MyInvois pilot invoice binding.")
+    return rows[0][1]
+
+
 def ingest(db, snapshot):
     scope = tuple(snapshot[key] for key in ("country", "organization", "environment"))
     items = [(item["id"], item["subject"], item["received_at"]) for item in snapshot["items"]]
@@ -210,13 +219,18 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or (scope[0] == "my" and scope[2] == "test"):
+        myinvois = scope[0] == "my" and scope[2] == "test"
+        if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or myinvois:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
+            if myinvois and connection.execute("SELECT 1 FROM messages LIMIT 1").fetchone():
+                myinvois_archive_binding(connection)
             connection.execute("INSERT OR IGNORE INTO public_cases VALUES (?, ?)", (alias, binding))
             existing = connection.execute("SELECT binding FROM public_cases WHERE alias = ?", (alias,)).fetchone()
             if existing[0] != binding:
                 raise ValueError("This alias already tracks a different record in this archive.")
+            if myinvois:
+                binding = myinvois_archive_binding(connection)
         count_before = connection.total_changes
         connection.executemany("INSERT OR IGNORE INTO messages VALUES (?, ?, ?)", items)
         added = connection.total_changes - count_before
@@ -226,6 +240,8 @@ def ingest(db, snapshot):
         "schema": 1, "country": scope[0], "organization": scope[1],
         "environment": scope[2], "items": rows,
     }
+    if myinvois:
+        feed["case_binding"] = binding
     feed.update(public_attribution(scope[0], scope[2]))
     if scope[0] == "np":
         feed["environment_source"] = snapshot["environment_source"]
@@ -244,6 +260,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if scope["country"] == "my" and scope["environment"] == "test":
+            feed["case_binding"] = myinvois_archive_binding(connection)
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
