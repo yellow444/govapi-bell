@@ -30,6 +30,8 @@ Use `--db <archive> --read --output -` to read the latest 25 notification rows f
 
 ## GOV.UK Notify and GC Notify
 
+For the UK HMRC VAT sandbox, use `--hmrc-vat-receipt` with the local VAT alias from Core. Bell archives HMRC's processing time after Core verifies the taxpayer path, period and nine filed values. [HMRC VAT setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gb/HMRC_VAT.md)
+
 Use Bell with a configured local Core instance to check delivery of an existing notification in the United Kingdom or Canada. Each distinct delivery status that you observe gets one archive row with its first local observation time. A repeat lookup of the same status preserves the original row. See [Observe a Notify delivery](SINGLE_ORGANIZATION.md#5-observe-a-notify-delivery).
 
 ## Provider events and receipts

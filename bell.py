@@ -29,7 +29,7 @@ TEST_MILESTONES = {"my": ("MyInvois sandbox pilot invoice", "Invoice validated")
                    "si": ("incoming tax authority reply", "Reply deposited")}
 
 
-def provider_snapshot(country, reference, organization, environment, port):
+def provider_snapshot(country, reference, organization, environment, port, *, vat_receipt=False):
     params = {"country": country, "reference": reference}
     public_read = country in PUBLIC_COUNTRIES and (country != "fi" or environment == "prod")
     if public_read or country == "ua":
@@ -42,6 +42,10 @@ def provider_snapshot(country, reference, organization, environment, port):
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
+    if vat_receipt:
+        if country != "gb" or environment != "test" or not re.fullmatch(r"vat-[0-9a-f]{20}", reference):
+            raise ValueError("Select the UK sandbox VAT operation alias from Core.")
+        path = "/api/hmrc-vat-test/return/" + reference
     connection = HTTPConnection("127.0.0.1", port, timeout=150 if country == "hn" else 20)
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
@@ -59,6 +63,19 @@ def provider_snapshot(country, reference, organization, environment, port):
         connection.close()
     if not isinstance(status, dict):
         raise ValueError("Expected a provider status from Core.")
+    if vat_receipt:
+        events = status.get("events")
+        if (status.get("environment") != "test" or status.get("operation") != reference
+                or status.get("state") != "Filed return matched" or not isinstance(events, list) or len(events) != 1
+                or not isinstance(events[0], dict) or events[0].get("type") != "VAT return processed"
+                or not isinstance(events[0].get("timestamp"), str)):
+            raise ValueError("Core has no matched processing receipt for this return.")
+        stamp = datetime.fromisoformat(events[0]["timestamp"])
+        if stamp.utcoffset() is None:
+            raise ValueError("The HMRC receipt needs a provider timestamp with a timezone.")
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "items": [{"id": f"vat:{reference}:processed", "subject": reference + " · VAT return processed",
+                           "received_at": stamp.astimezone(timezone.utc).isoformat()}]}
     if country == "se":
         from swedish_mail_observation import distribution_observation
 
@@ -178,6 +195,8 @@ def read_snapshot(path):
                 raise ValueError("Each item requires id, subject and received_at.")
             if country in PUBLIC_COUNTRIES and item["id"].startswith("watch:"):
                 raise ValueError("Read public register observations with --public-case.")
+            if country == "gb" and item["id"].startswith("vat:"):
+                raise ValueError("Read a matched VAT receipt through Core using --hmrc-vat-receipt.")
             if country == "np":
                 match = re.fullmatch(r"receipt:([a-z0-9][a-z0-9_-]{0,31}):([a-z-]+)", item["id"])
                 if (not match or match[2] not in CBMS_BILL_OUTCOMES
@@ -291,6 +310,7 @@ def main():
     mode.add_argument("--public-case", choices=PUBLIC_COUNTRIES,
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
+    mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
     mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "my", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
@@ -300,7 +320,9 @@ def main():
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    country = "pl" if args.ksef_receipt else args.public_case or args.notify or args.provider_events
+    country = args.public_case or args.notify or args.provider_events
+    if args.ksef_receipt or args.hmrc_vat_receipt:
+        country = "pl" if args.ksef_receipt else "gb"
     if country:
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", args.reference or ""):
             parser.error("A provider lookup requires a valid local --reference alias.")
@@ -326,8 +348,8 @@ def main():
             snapshot = read_archive(args.db, args.limit or 25)
         else:
             if country:
-                source = provider_snapshot(country, args.reference, args.organization,
-                                           args.environment, args.core_port or 8765)
+                source = provider_snapshot(country, args.reference, args.organization, args.environment,
+                                           args.core_port or 8765, vat_receipt=args.hmrc_vat_receipt)
             else:
                 source = read_snapshot(args.input)
             added, snapshot = ingest(args.db, source)
