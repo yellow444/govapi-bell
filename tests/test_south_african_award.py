@@ -1,0 +1,69 @@
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bell import ingest, read_snapshot
+from receipt_snapshot import snapshot
+from south_african_procurement_award import CODE, LABEL, LICENSE, POLICY, SOURCE
+
+
+class SouthAfricanAward(unittest.TestCase):
+    def setUp(self):
+        self.expected = {"ocid": "ocds-9t57fa-" + "0" * 12, "award_id": "0" * 12}
+        self.config = {"country": "za", "organization": "purchasing-team", "environment": "prod",
+                       "references": {"tracked": self.expected}}
+        self.award = {"id": self.expected["award_id"], "status": "active"}
+        self.release = {"tag": ["compiled"], "ocid": self.expected["ocid"], "awards": [self.award]}
+        self.package = {"Version": "1.1", "Publisher": {"Name": "National Treasury (South Africa)", "Uri": SOURCE},
+                        "PublicationPolicy": POLICY, "License": LICENSE, "Releases": [self.release]}
+
+    def observe(self):
+        return snapshot(self.config, "tracked", json.dumps(self.package))
+
+    def test_first_observation_and_archive_binding(self):
+        first = self.observe()
+        self.assertEqual(first["items"][0]["subject"], f"tracked · {LABEL}")
+        self.assertEqual(first["items"][0]["id"], f"receipt:tracked:{CODE}")
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "snapshot.json"
+            path.write_text(json.dumps(first), encoding="utf-8")
+            _, original = ingest(root / "bell.db", read_snapshot(path))
+            added, repeated = ingest(root / "bell.db", self.observe())
+            self.assertEqual(added, 0)
+            self.assertEqual(original, repeated)
+            self.expected["award_id"] = self.award["id"] = "0" * 13
+            with self.assertRaises(ValueError):
+                ingest(root / "bell.db", self.observe())
+            first["items"][0]["subject"] = "unapproved source text"
+            path.write_text(json.dumps(first), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_snapshot(path)
+
+    def test_refuses_ambiguous_process_and_award(self):
+        self.package["Releases"].append(self.release)
+        with self.assertRaises(ValueError):
+            self.observe()
+        self.package["Releases"].pop()
+        self.release["awards"].append(self.award)
+        with self.assertRaises(ValueError):
+            self.observe()
+
+    def test_rejects_inactive_missing_wrong_source_or_environment(self):
+        for key, value in (("status", "cancelled"), ("id", "missing")):
+            with self.subTest(key=key):
+                previous = self.award[key]
+                self.award[key] = value
+                with self.assertRaises(ValueError):
+                    self.observe()
+                self.award[key] = previous
+        self.config["environment"] = "test"
+        with self.assertRaises(ValueError):
+            self.observe()
+        self.config["environment"] = "prod"
+        self.package["Publisher"]["Name"] = "Another publisher"
+        with self.assertRaises(ValueError):
+            self.observe()

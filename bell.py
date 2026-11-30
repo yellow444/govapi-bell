@@ -12,9 +12,11 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
+from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
+
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
-POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "zm": "prod"}
+POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
@@ -146,6 +148,17 @@ def read_snapshot(path):
             raise ValueError("Read public register observations with --public-case.")
         if country == "ua":
             raise ValueError("Read published complaint milestones with --provider-events ua.")
+        if country == "za":
+            binding = data.get("case_binding")
+            if (not isinstance(binding, list) or len(binding) != 2
+                    or not all(isinstance(v, str) for v in binding)
+                    or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", binding[0])
+                    or not re.fullmatch(r"[0-9a-f]{64}", binding[1]) or len(data["items"]) != 1):
+                raise ValueError("Expected one locally bound Treasury observation.")
+            item = data["items"][0]
+            if (item["id"] != f"receipt:{binding[0]}:{ZA_CODE}"
+                    or item["subject"] != f"{binding[0]} · {ZA_LABEL}"):
+                raise ValueError("Invalid Treasury award observation.")
         for item in data["items"]:
             if any(not isinstance(item[key], str) or not item[key].strip()
                    for key in ("id", "subject", "received_at")):
@@ -185,7 +198,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        if scope[0] in (*PUBLIC_COUNTRIES, "ua") and scope[2] == "prod":
+        if scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod":
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
             connection.execute("INSERT OR IGNORE INTO public_cases VALUES (?, ?)", (alias, binding))

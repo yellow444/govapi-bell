@@ -65,3 +65,5 @@ The project follows the approach of [EPGU Bell](https://github.com/yellow444/epg
 Copyright 2026 GovAPI Hub contributors.
 
 GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and organizations can use, modify, and redistribute it, including for commercial projects, under the license terms.
+
+For South Africa, import a selected public award from an original National Treasury monthly eTenders file. Bell records when the organization first observed its active status. [GovAPI operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) · [National Treasury source](https://data.etenders.gov.za/Home/ReleasesFiles)

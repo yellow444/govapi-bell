@@ -14,6 +14,7 @@ from dutch_case_notice import case_notice
 from fiscal_receipt import PROFILES as FISCAL_PROFILES, signed_event
 from invoice_exchange_receipt import jordanian_receipt, nepali_receipt, pakistani_receipt
 from ivorian_fne_receipt import ivorian_receipt
+from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL, award_binding
 from spanish_face_receipt import spanish_receipt
 from austrian_erv_receipt import erv_event
 from mauritius_receipt import mauritian_receipt
@@ -140,7 +141,7 @@ def snapshot(config, alias, raw, trust_profile=None):
     if not isinstance(config, dict) or not LOCAL_ALIAS.fullmatch(alias):
         raise ValueError("Provide a local organization mapping and a short receipt alias.")
     country, org, env = (config.get(name) for name in ("country", "organization", "environment"))
-    if ((country not in PARSERS and country not in FISCAL_PROFILES and country not in ("at", "do", "nl", "uy", "zm")) or env not in ("test", "prod") or
+    if ((country not in PARSERS and country not in FISCAL_PROFILES and country not in ("at", "do", "nl", "uy", "za", "zm")) or env not in ("test", "prod") or
             not isinstance(org, str) or not ORGANIZATION.fullmatch(org)):
         raise ValueError("Configure one organization alias, country and environment.")
     references = config.get("references")
@@ -160,6 +161,12 @@ def snapshot(config, alias, raw, trust_profile=None):
             item = zambian_award_event(raw, references[alias], alias, env)
         else:
             item = award_event(raw, references[alias], alias, env, country)
+    elif country == "za":
+        if trust_profile is not None:
+            raise ValueError("Use an original public Treasury release.")
+        binding = award_binding(raw, references[alias], alias, org, env)
+        item = {"id": f"receipt:{alias}:{ZA_CODE}", "subject": f"{alias} · {ZA_LABEL}",
+                "received_at": datetime.now(timezone.utc).isoformat()}
     elif country == "at":
         if any(org.casefold() == str(references[alias].get(field, "")).casefold()
                for field in ("sender_gln", "erv_code", "app_delivery_id", "zs_delivery_id")):
@@ -179,6 +186,8 @@ def snapshot(config, alias, raw, trust_profile=None):
         item = {"id": f"receipt:{alias}:{code}", "subject": f"{alias} · {label}",
                 "received_at": datetime.now(timezone.utc).isoformat()}
     result = {"schema": 1, "country": country, "organization": org, "environment": env, "items": [item]}
+    if country == "za":
+        result["case_binding"] = [alias, binding]
     if country == "np":
         if any(org.casefold() == references[alias][field].casefold()
                for field in ("seller_pan", "fiscal_year", "invoice_number")):
@@ -197,7 +206,7 @@ def main():
     try:
         profile = json.loads(local_text(args.trust_profile)) if args.trust_profile else None
         config = json.loads(local_text(args.config))
-        limit = BULK_AWARD_PACKAGE_LIMIT if isinstance(config, dict) and config.get("country") in ("uy", "zm") else MAX_FILE_SIZE
+        limit = BULK_AWARD_PACKAGE_LIMIT if isinstance(config, dict) and config.get("country") in ("uy", "za", "zm") else MAX_FILE_SIZE
         result = snapshot(config, args.reference, local_text(args.input, limit), profile)
     except (OSError, ValueError, RecursionError, ElementTree.ParseError):
         parser.exit(1, "Bell: could not match the local receipt and mapping to a supported operation.\n")
