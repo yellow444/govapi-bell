@@ -91,3 +91,13 @@ For a Zürich infrastructure report, use `--public-case ch` with a fixed city re
 Use `--provider-events my` with `my-pilot-invoice` and `--environment test` to archive the validation time of the synthetic invoice submitted by the operator's Malaysia sandbox ERP. [MyInvois pilot](https://github.com/yellow444/govapi-core/blob/main/docs/countries/my/README.md)
 
 Keep the Malaysia feed and database outside Git. The export includes a local fingerprint that ties it to the submitted invoice. To upgrade an earlier feed offline, run `python bell.py --db "<original Bell database>" --read --output "<local feed>"`. Core checks this fingerprint whenever it displays a feed alongside an active pilot. A bound export can also be read on its own.
+
+## Italy App IO sandbox
+
+An authorized App IO sandbox sender can archive the creation time of its single synthetic message from Core. The command reads the message without contacting a recipient. The archive pins the original message and service. Use one external directory per organization.
+
+```sh
+python bell.py --provider-events it --reference my-io-test --organization local-team --environment test --db "/absolute/path/to/io-pilot/bell.sqlite" --output "/absolute/path/to/io-pilot/bell.json"
+```
+
+Select the same archive and export on subsequent reads. Core and the read-only MCP expose the provider creation time. [App IO pilot and verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/it/README.md)

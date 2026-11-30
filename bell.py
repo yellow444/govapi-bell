@@ -18,13 +18,15 @@ from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 MY_PILOT_ALIAS = "my-pilot-invoice"
+PILOT_ALIASES = {"it": "my-io-test", "my": MY_PILOT_ALIAS}
 POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
 PUBLIC_COUNTRIES = ("au", "bb", "ch", "dk", "ee", "fi", "gy", "hn", "il", "in", "ke", "lk", "lv", "mk", "mv", "nz", "ph", "tt", "tw", "tz", "ug", "vn")
-TEST_MILESTONES = {"my": ("MyInvois sandbox pilot invoice", "Invoice validated"),
+TEST_MILESTONES = {"it": ("App IO sandbox message", "Sandbox message created"),
+                   "my": ("MyInvois sandbox pilot invoice", "Invoice validated"),
                    "sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
 
@@ -38,7 +40,9 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if environment != "prod" or not fixed_alias(reference):
             raise ValueError("Public register observations require prod and a fixed local alias.")
         params["watch"] = "1"
-    if country in ("my", "jp"):
+    if country in PILOT_ALIASES and (environment != "test" or reference != PILOT_ALIASES[country]):
+        raise ValueError("Use the fixed alias of the configured sandbox pilot.")
+    if country in PILOT_ALIASES or country == "jp":
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
@@ -145,6 +149,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             raise ValueError("Use a matching record from the configured test service.")
         if not isinstance(status.get("events"), list):
             raise ValueError("Core returned an invalid milestone list.")
+        if country == "it" and len(status["events"]) != 1:
+            raise ValueError("App IO must return exactly one message creation.")
         items = []
         for event in status["events"]:
             if not isinstance(event, dict) or not isinstance(event.get("timestamp"), str):
@@ -166,10 +172,10 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                           "received_at": stamp})
     snapshot = {"schema": 1, "country": country, "organization": organization,
                 "environment": environment, "items": items}
-    if country == "my" and (not isinstance(status.get("binding"), str)
+    if country in PILOT_ALIASES and (not isinstance(status.get("binding"), str)
                             or not re.fullmatch(r"[0-9a-f]{64}", status["binding"])):
-        raise ValueError("Expected a matching sandbox invoice.")
-    if country in ("my", "ua"):
+        raise ValueError("Expected a matching sandbox pilot record.")
+    if country in PILOT_ALIASES or country == "ua":
         snapshot["case_binding"] = (reference, status["binding"])
     return snapshot
 
@@ -189,8 +195,8 @@ def read_snapshot(path):
             raise ValueError("Invalid snapshot context.")
         if country in PUBLIC_COUNTRIES and environment != "demo" and (country != "fi" or environment == "prod"):
             raise ValueError("Read public register observations with --public-case.")
-        if country == "my" and environment != "demo":
-            raise ValueError("Use --provider-events my for a matched sandbox invoice.")
+        if country in PILOT_ALIASES and environment != "demo":
+            raise ValueError("Use --provider-events with the fixed alias of the sandbox pilot.")
         if country == "jp" and environment != "demo":
             raise ValueError("Use --provider-events jp for a matched verification application notice.")
         if country == "ua":
@@ -234,11 +240,11 @@ def single_case_binding(connection, country):
     from public_case_watch import fixed_alias
 
     rows = connection.execute("SELECT alias, binding FROM public_cases LIMIT 2").fetchall()
-    if (len(rows) != 1 or not fixed_alias(rows[0][0]) or country == "my" and rows[0][0] != MY_PILOT_ALIAS
+    if (len(rows) != 1 or not fixed_alias(rows[0][0]) or country in PILOT_ALIASES and rows[0][0] != PILOT_ALIASES[country]
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return rows[0][1] if country == "my" else list(rows[0])
+    return list(rows[0]) if country == "jp" else rows[0][1]
 
 
 def ingest(db, snapshot):
@@ -258,7 +264,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        single_case = scope[0] in ("jp", "my") and scope[2] == "test"
+        single_case = scope[0] in (*PILOT_ALIASES, "jp") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -270,6 +276,10 @@ def ingest(db, snapshot):
                 raise ValueError("This alias already tracks a different record in this archive.")
             if single_case:
                 binding = single_case_binding(connection, scope[0])
+        if scope[0] == "it" and single_case:
+            known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
+            if len(items) != 1 or known and known[0] != items[0][0]:
+                raise ValueError("The App IO message creation time changed in the provider feed.")
         count_before = connection.total_changes
         connection.executemany("INSERT OR IGNORE INTO messages VALUES (?, ?, ?)", items)
         added = connection.total_changes - count_before
@@ -299,7 +309,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] in ("jp", "my") and scope["environment"] == "test":
+        if scope["country"] in (*PILOT_ALIASES, "jp") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "np":
@@ -331,7 +341,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "jp", "my", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "it", "jp", "my", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
