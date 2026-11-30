@@ -74,6 +74,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "bb": ("Submitted", "Permitted"),
     "in": (CCI_APPROVAL,),
     "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
