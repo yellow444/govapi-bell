@@ -177,6 +177,25 @@ def liberia_observation_times(key):
     return liberia_award_times(*parts)
 
 
+LI_TRUST = {"restricted": "Trust company licence granted with restrictions",
+            "full": "Trust company licence granted in full",
+            "returned": "Trust company licence returned"}
+LI_SOURCE = "Financial Market Authority Liechtenstein · quarterly changes to financial intermediaries"
+LI_URL = "https://fma-li.li/de/standort/finanzmarktteilnehmer"
+
+
+def li_trust_observation(value):
+    if not isinstance(value, str):
+        raise ValueError("Expected a trust company licence observation.")
+    state, day, edition = value.split(".")
+    if state not in LI_TRUST or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", d) for d in (day, edition)):
+        raise ValueError("Expected an FMA outcome, change date and quarter end.")
+    changed, report = date.fromisoformat(day), date.fromisoformat(edition)
+    if (report.month, report.day) not in ((3, 31), (6, 30), (9, 30), (12, 31)) or not report.replace(month=report.month-2, day=1) <= changed <= report:
+        raise ValueError("The licence change falls outside the selected FMA quarter.")
+    return {"status": LI_TRUST[state], "licence_change_date": day, "report_as_of": edition}
+
+
 KG_AWARD = "Active award linked to the selected supplier's bid in the historical register"
 KG_SOURCE = "Kyrgyz Ministry of Finance · Public Procurement Department · OCP 2022 archive"
 KG_URL = "https://data.open-contracting.org/en/publication/29"
@@ -211,7 +230,7 @@ def bs_observation(value):
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -224,6 +243,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "lr": (LIBERIA_AWARD,),
+    "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
     "xk": (KOSOVO_AWARD,),
