@@ -79,6 +79,7 @@ def public_attribution(country, environment):
 PUBLIC_LABELS = {
     "bw": (BOTSWANA_APPROVAL,),
     "bb": ("Submitted", "Permitted"),
+    "na": ("Under investigation", "Approved without conditions"),
     "in": (CCI_APPROVAL,),
     "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
