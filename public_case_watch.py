@@ -194,6 +194,19 @@ def lc_observation(business):
 IR_SUCCESS = "Tax administration processed the invoice successfully"
 IR_FAILED = "Tax administration rejected the invoice during processing"
 IR_SOURCE = "Iranian National Tax Administration · invoice processing inquiry"
+IR_LIFECYCLE_SOURCE = "Iranian National Tax Administration · invoice lifecycle inquiry"
+IR_LIFECYCLE_URL = "https://tp.tax.gov.ir/requestsmanager/api/v2/inquiry-invoice-status"
+IR_LIFECYCLE = {
+    "APPROVED": "Invoice lifecycle · approved",
+    "REJECTED": "Invoice lifecycle · rejected",
+    "SYSTEMIC_APPROVED": "Invoice lifecycle · approved by the system",
+    "SYSTEMIC_REJECTED": "Invoice lifecycle · rejected by the system",
+    "AWAITING_REACTION": "Invoice lifecycle · awaiting a reaction",
+    "NO_NEED_REACTION": "Invoice lifecycle · no reaction required",
+    "IMPOSSIBLE_REACTION": "Invoice lifecycle · reaction unavailable",
+    "CANCELED": "Invoice lifecycle · canceled",
+    "DELETED": "Invoice lifecycle · deleted",
+}
 IR_URL = "https://tp.tax.gov.ir/requestsmanager/api/v2/"
 
 KH_SAMPLE = "Verify marked the CDC sample QIP certificate valid"
@@ -394,6 +407,8 @@ PUBLIC_SOURCES = {"ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (K
 
 
 def public_attribution(country, environment, items=()):
+    if country == "ir" and items and all(item["id"].split(":")[-1].startswith("invoice-lifecycle-") for item in items):
+        return {"source": IR_LIFECYCLE_SOURCE, "source_url": IR_LIFECYCLE_URL}
     if country == "by" and len(items) == 1 and items[0]["id"].startswith("spt-import:"):
         return {"source": BY_SPT_SOURCE, "source_url": BY_SPT_URL, "environment_source": "operator-declared"}
     if country == "ir" or environment == "prod" and country in PUBLIC_SOURCES:
@@ -404,7 +419,7 @@ def public_attribution(country, environment, items=()):
 
 PUBLIC_LABELS = {
     "gm": (GM_LISTED,),
-    "ir": (IR_SUCCESS, IR_FAILED),
+    "ir": (IR_SUCCESS, IR_FAILED, *IR_LIFECYCLE.values()),
     "kh": (KH_SAMPLE, KH_ISSUED),
     "lc": (LC_MANAGED,),
     "kw": KW_EMONEY,

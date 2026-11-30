@@ -711,8 +711,9 @@ def iran_archive_source(connection, environment):
     if table is None:
         # Older archives could only be created from operator-declared captures.
         return iran_environment_source(environment, "operator-declared")
-    rows = connection.execute("SELECT source FROM ir_observation_source JOIN messages ON messages.id = message_id LIMIT 2").fetchall()
-    if len(rows) != 1:
+    rows = connection.execute("SELECT DISTINCT source FROM messages LEFT JOIN ir_observation_source "
+                              "ON messages.id = message_id LIMIT 2").fetchall()
+    if len(rows) != 1 or rows[0][0] is None:
         raise ValueError("The Iranian invoice archive is missing its original observation source.")
     return iran_environment_source(environment, rows[0][0])
 
@@ -783,7 +784,10 @@ def ingest(db, snapshot):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
         if scope[0] in ("by", "ir", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
-            if len(items) != 1 or known and known[0] != items[0][0]:
+            if len(items) != 1:
+                raise ValueError("Expected one matched result per observation.")
+            lifecycle = scope[0] == "ir" and items[0][0].split(":")[-1].startswith("invoice-lifecycle-")
+            if known and known[0] != items[0][0] and not (lifecycle and known[0].split(":")[-1].startswith("invoice-lifecycle-")):
                 raise ValueError("The observation conflicts with the original archived record.")
         if scope[0] == "pe" and items:
             previous = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
