@@ -35,7 +35,11 @@ XPLAN_STAGES = {
 }
 
 
+ZURICH_STATES = ("fixed - council", "external")
+
+
 PUBLIC_LABELS = {
+    "ch": ZURICH_STATES,
     "gy": ("EIA exemption notice published",),
     "mk": ("Concluded contract listed in the selected Bureau file",),
     "ph": ("Opinion listed without an applicability remark", "Opinion marked applicable",
