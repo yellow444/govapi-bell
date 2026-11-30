@@ -115,3 +115,5 @@ For Ukraine, use `python bell.py --provider-events ua --reference my-complaint -
 For an Israeli XPLAN case, use `--public-case il` with a fixed local alias. The time is the first local observation of the published stage. [Israel walkthrough](https://github.com/yellow444/govapi-core/blob/v0.10.0/docs/countries/il/README.md)
 
 For a Philippine GPPB opinion or PCC decision, use a fixed local alias with `--public-case ph`. Bell returns its observation time. The status reader also returns the date on the PCC decision. [Philippines walkthrough](https://github.com/yellow444/govapi-core/blob/v0.10.0/docs/countries/ph/README.md)
+
+For North Macedonia, `--public-case mk` observes a contract in the annual Bureau file selected by the local alias. The archive records when your organization first saw the entry. Core returns the contract and Bureau dispatch dates separately. [Bureau file guide](https://github.com/yellow444/govapi-core/blob/v0.11.0/docs/countries/mk/README.md)

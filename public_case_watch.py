@@ -36,6 +36,7 @@ XPLAN_STAGES = {
 
 
 PUBLIC_LABELS = {
+    "mk": ("Concluded contract listed in the selected Bureau file",),
     "ph": ("Opinion listed without an applicability remark", "Opinion marked applicable",
            "Opinion marked not applicable", "Opinion listed with remarks", "Commission decision published"),
     "il": tuple(XPLAN_STAGES.values()),
