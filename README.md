@@ -28,6 +28,10 @@ For local integrations, use `--input -` to read a snapshot from standard input a
 
 Use `--db <archive> --read --output -` to read the latest 25 notification rows from an existing archive in read-only mode. The optional `--limit` accepts 1 to 100. [Core's local MCP server](https://github.com/yellow444/govapi-core/blob/main/MCP.md) uses this mode.
 
+## Serbian SEF DEMO invoice changes
+
+Use `--provider-events rs --environment test` with an invoice alias configured for a recent past date in Core. Bell archives the selected invoice's status changes. It preserves SEF's time and when the organization first observed each event. [Issuer and Bell setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/rs/README.md)
+
 ## GOV.UK Notify and GC Notify
 
 For the UK HMRC VAT sandbox, use `--hmrc-vat-receipt` with the local VAT alias from Core. Bell archives HMRC's processing time after Core verifies the taxpayer path, period and nine filed values. [HMRC VAT setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gb/HMRC_VAT.md)
