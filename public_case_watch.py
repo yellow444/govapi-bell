@@ -217,6 +217,21 @@ def kg_award_dates(value):
     return {"award_date": award.isoformat(), "compiled_release_date": compiled.isoformat()}
 
 
+UZ_REISSUE = {"reorganization": "Crypto-exchange licence reissued following reorganization",
+              "address": "Crypto-exchange licence reissued following a change of address"}
+UZ_SOURCE = "NAPP Uzbekistan · crypto-asset service provider licence register"
+UZ_URL = "https://napp.uz/en/pages/erlsp"
+
+
+def uz_observation(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-z]+\.[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Expected a NAPP reissue reason, order date and licence issue date.")
+    reason, ordered, issued = value.split(".")
+    if reason not in UZ_REISSUE or date.fromisoformat(ordered) > date.fromisoformat(issued):
+        raise ValueError("The reissue reason or licence dates do not match the NAPP record.")
+    return {"status": UZ_REISSUE[reason], "order_date": ordered, "licence_issue_date": issued}
+
+
 BS_EDITION = "2026-10-23"
 BS_SOURCE = "Central Bank of The Bahamas · operator-saved supervised institutions register"
 BS_URL = "https://www.centralbankbahamas.com/bank-supervision/supervised-financial-institutions/supervised-financial-institutions-list-as-at-23-october-2026"
@@ -235,7 +250,7 @@ def bs_observation(value):
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"kw": (KW_SOURCE, KW_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -248,6 +263,7 @@ def public_attribution(country, environment):
 
 PUBLIC_LABELS = {
     "kw": KW_EMONEY,
+    "uz": tuple(UZ_REISSUE.values()),
     "lr": (LIBERIA_AWARD,),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
