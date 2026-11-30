@@ -20,7 +20,8 @@ from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 MY_PILOT_ALIAS = "my-pilot-invoice"
-PILOT_ALIASES = {"cg": "my-sfec-test", "no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
+CY_ACCEPTED = "Email request accepted by CY Notify TEST"
+PILOT_ALIASES = {"cy": "my-cy-test-email", "cg": "my-sfec-test", "no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
 POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
@@ -153,6 +154,17 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 "case_binding": (reference, binding),
                 "items": [{"id": f"receipt:{reference}:{codes[state]}", "subject": f"{reference} · {state}",
                            "received_at": datetime.now(timezone.utc).isoformat()}]}
+    if country == "cy":
+        binding = status.get("binding")
+        if (status.get("country") != country or status.get("environment") != "test"
+                or status.get("source") != "CY Notify TEST · local submission journal"
+                or status.get("kind") != "CY Notify TEST email request" or status.get("state") != CY_ACCEPTED
+                or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
+            raise ValueError("Expected a matched CY Notify TEST gateway receipt.")
+        item = {"id": f"cy-notify:{reference}:accepted", "subject": f"{reference} · {CY_ACCEPTED}",
+                "received_at": datetime.now(timezone.utc).isoformat()}
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "case_binding": (reference, binding), "items": [item]}
     if country == "hu":
         from public_case_watch import fixed_alias
 
@@ -297,7 +309,7 @@ def read_snapshot(path):
             raise ValueError("Invalid snapshot context.")
         if country in PUBLIC_COUNTRIES and environment != "demo" and (country != "fi" or environment == "prod"):
             raise ValueError("Read public register observations with --public-case.")
-        if country in PILOT_ALIASES and environment != "demo":
+        if country == "cy" or country in PILOT_ALIASES and environment != "demo":
             raise ValueError("Use --provider-events with the fixed alias of the sandbox pilot.")
         if country == "jp" and environment != "demo":
             raise ValueError("Use --provider-events jp for a matched verification application notice.")
@@ -398,7 +410,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("The TT02 publication changed in the provider feed.")
-        if scope[0] in ("it", "cg") and single_case:
+        if scope[0] in ("cy", "it", "cg") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The sandbox milestone or its provider time changed.")
@@ -482,7 +494,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("bo", "cg", "fr", "cz", "fi", "hu", "it", "jp", "kr", "my", "no", "pe", "ro", "rs", "rw", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("bo", "cg", "cy", "fr", "cz", "fi", "hu", "it", "jp", "kr", "my", "no", "pe", "ro", "rs", "rw", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
