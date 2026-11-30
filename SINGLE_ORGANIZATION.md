@@ -163,4 +163,4 @@ Use a local Core alias that identifies the CDC certificate and the saved Verify.
 python bell.py --public-case kh --environment prod --organization office --reference my-certificate --core-port 8765 --db /private/qip.sqlite --output /private/qip-feed.json
 ```
 
-Bell records when the organization first observed the result in that saved pair. The event label distinguishes the official CDC sample from an issued QIP certificate. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
+Bell records when the organization first observed the result in that saved pair. The checked example is CDC’s public specimen. The separate issued-certificate label has synthetic coverage and awaits a check by an authorized holder. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
