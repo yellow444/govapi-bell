@@ -2,6 +2,8 @@
 
 GovAPI Bell is a local importer for structured notification exports. It stores the first message for each ID in SQLite and exports the archive as JSON. Each archive is bound to one country, organization, and environment.
 
+[Contribute an importer or fix](CONTRIBUTING.md)
+
 ## Quick start
 
 Use Git and Python 3.11 or later. The demo uses the Python standard library and the synthetic export included in the repository.
