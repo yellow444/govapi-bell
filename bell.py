@@ -12,6 +12,7 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
+import madrid_observations as madrid
 import mdex_receipts as mdex
 import vies_observations as vies
 
@@ -676,6 +677,8 @@ def read_snapshot(path):
         if (data.get("service") == mdex.SERVICE
                 or any(isinstance(item, dict) and str(item.get("id", "")).startswith("mdex:") for item in data["items"])):
             raise ValueError("Use --mdex to read the matched TEST voyage receipt from local Core.")
+        if data.get("service") == madrid.SERVICE:
+            raise ValueError("Use --madrid to record published actions from local Core.")
         if data.get("service") == "vies":
             raise ValueError("Use --vies to record an explicit counterparty check from local Core.")
         if country in ("ir", "ls"):
@@ -800,16 +803,22 @@ def has_buyer_binding(connection):
 
 def ingest(db, snapshot):
     scope = tuple(snapshot[key] for key in ("country", "organization", "environment"))
-    items = [(item["id"], item["subject"], item["received_at"]) for item in snapshot["items"]]
     with closing(sqlite3.connect(db, isolation_level=None)) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute("BEGIN IMMEDIATE")
         connection.execute("CREATE TABLE IF NOT EXISTS context (id INTEGER PRIMARY KEY CHECK(id = 1), country, organization, environment)")
-        connection.execute("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, subject TEXT NOT NULL, received_at TEXT NOT NULL)")
         new_context = connection.execute("INSERT OR IGNORE INTO context VALUES (1, ?, ?, ?)", scope).rowcount
         stored = connection.execute("SELECT country, organization, environment FROM context").fetchone()
         if tuple(stored) != scope:
             raise ValueError("The archive belongs to a different country, organization or environment.")
+        if snapshot.get("service") == madrid.SERVICE:
+            report = madrid.save(connection, snapshot, new_context)
+            connection.commit()
+            return report
+        if not new_context and madrid.has_archive(connection):
+            raise ValueError("Use a separate database for Madrid and other country services.")
+        connection.execute("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, subject TEXT NOT NULL, received_at TEXT NOT NULL)")
+        items = [(item["id"], item["subject"], item["received_at"]) for item in snapshot["items"]]
         if snapshot.get("service") == mdex.SERVICE:
             report = mdex.save(connection, snapshot, new_context)
             connection.commit()
@@ -935,6 +944,8 @@ def read_archive(db, limit):
         ).fetchone()
         if scope is None:
             raise ValueError("The archive has no organization context.")
+        if madrid.has_archive(connection):
+            return madrid.archive(connection, dict(scope), limit)
         rows = connection.execute(
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
@@ -975,6 +986,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
+    mode.add_argument("--madrid", metavar="OFFICE", help="Record published Madrid protection actions for one configured mark and office.")
     mode.add_argument("--mdex", choices=mdex.COUNTRIES, help="Record a retained CARICOM MDEX TEST voyage receipt.")
     mode.add_argument("--vies", choices=sorted(vies.ISSUERS),
                       help="Record one manual VIES check on an official TEST example or your own EU transaction counterparty.")
@@ -992,7 +1004,7 @@ def main():
     parser.add_argument("--output", required=True, help="Archive path or - for stdout.")
     parser.add_argument("--limit", type=int, help="Number of messages for --read (default: 25).")
     args = parser.parse_args()
-    country = args.mdex or args.vies or args.public_case or args.notify or args.provider_events
+    country = args.madrid or args.mdex or args.vies or args.public_case or args.notify or args.provider_events
     if args.ksef_receipt or args.hmrc_vat_receipt:
         country = "pl" if args.ksef_receipt else "gb"
     if country:
@@ -1002,7 +1014,7 @@ def main():
             parser.error("A provider lookup requires a local --organization alias and --environment.")
         if args.environment == "specimen" and args.provider_events not in ("by", "ir", "ls"):
             parser.error("Use specimen with a supported local receipt example.")
-        if args.public_case and args.environment != "prod":
+        if (args.public_case or args.madrid) and args.environment != "prod":
             parser.error("Public observations require --environment prod.")
         if args.ksef_receipt and args.environment != "test":
             parser.error("The KSeF receipt workflow requires --environment test.")
@@ -1017,6 +1029,8 @@ def main():
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
+    if args.madrid and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
+        parser.error("Keep the Madrid database and export outside the Bell checkout.")
     if args.mdex and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
         parser.error("Keep the MDEX database and export outside the Bell checkout.")
     if args.vies and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
@@ -1026,8 +1040,12 @@ def main():
     try:
         if args.read:
             snapshot = read_archive(args.db, args.limit or 25)
+            if snapshot.get("service") == madrid.SERVICE and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
+                raise ValueError("Keep the Madrid database and export outside the Bell checkout.")
         else:
-            if args.vies:
+            if args.madrid:
+                source = madrid.lookup(country, args.reference, args.organization, args.environment, args.core_port or 8765)
+            elif args.vies:
                 source = vies.lookup(country, args.reference, args.organization, args.environment, args.core_port or 8765)
             elif country:
                 source = provider_snapshot(country, args.reference, args.organization, args.environment,
