@@ -174,3 +174,15 @@ python bell.py --public-case sn --reference my-appeal --organization my-office -
 ```
 
 With the same configuration, a second poll adds zero events. Restart Core with the same local mapping and `--bell-feed /private/appeal-feed.json`. Read `list_notifications(country="sn", reference="my-appeal")`. The filing receipt date and decision date come from the PDF. The separate UTC observation time records when Bell first saw the ruling. Proof that the claimant received a notice requires a delivery record.
+
+## Belarus taxpayer registration
+
+Configure Core’s Belarus profile with the organization’s numeric UNP, full registered name and registration date. Store the mapping outside Git. Run Bell for one organization with its own local database and export.
+
+```sh
+python bell.py --public-case by --reference my-company --organization office --environment prod --core-port 8765 --db ../local/by.db --output ../local/by-feed.json
+```
+
+Rechecking the same active registration keeps one observation. In Core or MCP, `registration_date` comes from the MNS register and `observed_at` records when Bell first saw the status. The ministry documents invoice receipts and goods-traceability acknowledgements under separate participant services. [Belarus guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/by/README.md)
+
+For a retained SPT import acknowledgement, choose `--provider-events by`, the receipt’s local alias and its declared environment, using a separate database. A `specimen` archive records the ministry’s published example. The printed local receipt time and Bell’s first observation time remain distinct. [SPT setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/by/SPT_IMPORT.md#record-a-first-observation-for-one-organization)
