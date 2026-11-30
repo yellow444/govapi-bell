@@ -154,6 +154,17 @@ For North Macedonia, `--public-case mk` observes a contract in the annual Bureau
 
 To follow one published PPAA decision, start Core with the Tanzania plugin and a fixed local alias. Run `python bell.py --public-case tz --reference my-appeal --organization local-office --environment prod --db "<archive>" --output "<feed>"`. Bell records when your organization first finds the selected original document in the authority's annual register. Use that same alias in Core or MCP to read the observation. [Tanzania setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tz/README.md)
 
+
+## Cambodian investment certificate verification
+
+Use a local Core alias that identifies the CDC certificate and the saved Verify.gov.kh response. With Core running, poll once for the organization and repeat to check deduplication.
+
+```sh
+python bell.py --public-case kh --environment prod --organization office --reference my-certificate --core-port 8765 --db /private/qip.sqlite --output /private/qip-feed.json
+```
+
+Bell records when the organization first observed the result in that saved pair. The checked example is CDC’s public specimen. The separate issued-certificate label has synthetic coverage and awaits a check by an authorized holder. Keep the original PDF, web archive and verification link on the operator’s machine. For a refreshed capture, use a separate alias and archive. [Core setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/kh/CDC_QIP.md)
+
 ## Senegal procurement appeals
 
 A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md#follow-a-suppliers-procurement-appeal)
