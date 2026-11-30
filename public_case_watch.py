@@ -186,7 +186,9 @@ def kg_award_dates(value):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         raise ValueError("Expected the historical award and compiled release dates.")
     award, compiled = (date.fromisoformat(day) for day in value.split("."))
-    if not date(2022, 1, 1) <= compiled <= date(2022, 9, 30) or award > compiled:
+    # Different UTC offsets can put an earlier instant up to two calendar dates ahead.
+    # The reader checks instant order in the original timestamps.
+    if not date(2022, 1, 1) <= compiled <= date(2022, 9, 30) or (award - compiled).days > 2:
         raise ValueError("Dates exceed the selected Kyrgyz archive edition.")
     return {"award_date": award.isoformat(), "compiled_release_date": compiled.isoformat()}
 

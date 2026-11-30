@@ -9,6 +9,17 @@ from public_case_watch import KG_AWARD, status_code
 
 
 class KyrgyzArchiveTests(unittest.TestCase):
+    def test_keep_source_calendar_dates_when_offsets_cross_midnight(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "archive.sqlite"
+            observed = self.snapshot(award_date="2022-06-02", compiled_release_date="2022-06-01")
+            added, archive = ingest(db, observed)
+            self.assertEqual(added, 1)
+            self.assertEqual(archive["items"][0]["id"], "kg-award:my-award:2022-06-02.2022-06-01")
+            self.assertEqual(ingest(db, observed), (0, archive))
+            with self.assertRaises(ValueError):
+                ingest(db, self.snapshot(award_date="2022-06-01", compiled_release_date="2022-06-01"))
+
     def snapshot(self, **changes):
         status = {"country": "kg", "environment": "prod", "binding": "a" * 64, "code": status_code(KG_AWARD),
                   "award_date": "2018-01-03", "compiled_release_date": "2022-05-21", **changes}
