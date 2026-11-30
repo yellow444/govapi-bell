@@ -20,14 +20,15 @@ from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 MY_PILOT_ALIAS = "my-pilot-invoice"
-PILOT_ALIASES = {"no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
+PILOT_ALIASES = {"cg": "my-sfec-test", "no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
 POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
 PUBLIC_COUNTRIES = ("au", "bb", "bw", "ch", "dk", "ee", "fi", "gy", "hn", "id", "il", "in", "ke", "lk", "lv", "mk", "mv", "na", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
-TEST_MILESTONES = {"no": ("Altinn TT02 correspondence", "Correspondence published"),
+TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certified"),
+                   "no": ("Altinn TT02 correspondence", "Correspondence published"),
                    "it": ("App IO sandbox message", "Sandbox message created"),
                    "my": ("MyInvois sandbox pilot invoice", "Invoice validated"),
                    "sk": ("eDesk delivery notice", "Delivery notice received"),
@@ -173,6 +174,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             raise ValueError("Core returned an invalid milestone list.")
         if country == "no" and len(status["events"]) > 1:
             raise ValueError("Expected a single TT02 correspondence publication.")
+        if country == "cg" and len(status["events"]) != 1:
+            raise ValueError("SFEC must return one matched certification.")
         if country == "it" and len(status["events"]) != 1:
             raise ValueError("App IO must return exactly one message creation.")
         items = []
@@ -310,10 +313,10 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("The TT02 publication changed in the provider feed.")
-        if scope[0] == "it" and single_case:
+        if scope[0] in ("it", "cg") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
-                raise ValueError("The App IO message creation time changed in the provider feed.")
+                raise ValueError("The sandbox milestone or its provider time changed.")
         if scope[0] == "kr":
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
@@ -384,7 +387,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("bo", "fr", "cz", "fi", "it", "jp", "kr", "my", "no", "rs", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("bo", "cg", "fr", "cz", "fi", "it", "jp", "kr", "my", "no", "rs", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")

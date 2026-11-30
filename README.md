@@ -113,3 +113,7 @@ Run `--public-case bw --reference my-merger --environment prod` against Core aft
 ## Türkiye Competition Board merger decisions
 
 Use `--public-case tr --reference my-merger --environment prod` against Core with the selected decision configured locally. Give the organization its own database. Bell preserves the first observation of the Board's express authorization. Core separately reports the calendar decision date. [Türkiye guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tr/README.md)
+
+## Republic of the Congo · SFEC sandbox
+
+Use `--provider-events cg --environment test --reference my-sfec-test` with a single organization and its own private database after Core has matched the synthetic invoice to SFEC's certification receipt. Bell archives the provider's certification time and preserves it on repeat reads. [SFEC setup and operator check](https://github.com/yellow444/govapi-core/blob/main/docs/countries/cg/README.md)
