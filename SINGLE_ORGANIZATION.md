@@ -186,3 +186,13 @@ python bell.py --public-case by --reference my-company --organization office --e
 Rechecking the same active registration keeps one observation. In Core or MCP, `registration_date` comes from the MNS register and `observed_at` records when Bell first saw the status. The ministry documents invoice receipts and goods-traceability acknowledgements under separate participant services. [Belarus guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/by/README.md)
 
 For a retained SPT import acknowledgement, choose `--provider-events by`, the receipt’s local alias and its declared environment, using a separate database. A `specimen` archive records the ministry’s published example. The printed local receipt time and Bell’s first observation time remain distinct. [SPT setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/by/SPT_IMPORT.md#record-a-first-observation-for-one-organization)
+
+## Iran · Invoice processing inquiry
+
+An issuer can archive the first local reading of one retained v2 invoice processing result. Start Core with the Iran manifest, the private response files and the original alias. Use the same environment declaration in Bell.
+
+```sh
+python bell.py --provider-events ir --reference my-invoice --environment specimen --organization office --core-port 8765 --db /private/ir.sqlite --output /private/ir-feed.json
+```
+
+The published by-reference example records a processing rejection that matches the original POST acknowledgement. Bell adds one observation, then zero on repeat. Use a separate archive for each invoice. Select `test` or `prod` only for an operator’s response obtained in that environment. The first-observed timestamp is local. For the buyer’s reaction, use the separate provider operation described in the [Iran guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ir/README.md).
