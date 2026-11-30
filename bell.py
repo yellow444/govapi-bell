@@ -48,7 +48,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         params["watch"] = "1"
     if country in PILOT_ALIASES and (environment != "test" or reference != PILOT_ALIASES[country]):
         raise ValueError("Use the fixed alias of the configured sandbox pilot.")
-    if country in PILOT_ALIASES or country in ("bg", "bo", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr"):
+    if country in PILOT_ALIASES or country in ("bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr"):
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
@@ -149,6 +149,21 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 raise ValueError("Expected a dated FE-AP status message for the uploaded invoice.")
             items.append({"id": f"feap:{reference}:{codes[message]}-{day}", "subject": f"{reference} · {message} · {day}",
                           "received_at": observed})
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "case_binding": (reference, binding), "items": items}
+    if country == "gr":
+        binding = status.get("binding")
+        state = status.get("state")
+        matched = "Transmitted invoice matched in myDATA"
+        if (reference != "my-mydata-test" or country != status.get("country") or environment != "test"
+                or status.get("environment") != environment or status.get("kind") != "AADE development ERP invoice"
+                or state not in ("MARK assigned; invoice read-back pending", matched)
+                or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
+            raise ValueError("Select the controlled development invoice with its own myDATA MARK.")
+        items = []
+        if state == matched:
+            items.append({"id": f"receipt:{reference}:invoice-matched", "subject": f"{reference} · {matched}",
+                          "received_at": datetime.now(timezone.utc).isoformat()})
         return {"schema": 1, "country": country, "organization": organization, "environment": environment,
                 "case_binding": (reference, binding), "items": items}
     if country == "ro":
@@ -360,6 +375,8 @@ def read_snapshot(path):
             raise ValueError("Read the confirmed SSeV TEST message using --provider-events bg.")
         if country == "pt":
             raise ValueError("Use --provider-events pt to observe the FE-AP preproduction invoice.")
+        if country == "gr":
+            raise ValueError("Use --provider-events gr to observe the development invoice recorded by AADE.")
         if country == "ro":
             raise ValueError("Use --provider-events ro to observe the matched ANAF TEST invoice.")
         if country == "pe":
@@ -421,7 +438,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("bd", "bg", "bh", "bo", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr", "cn", "gh", "ma", "mn", "ng") else rows[0][1]
+    return list(rows[0]) if country in ("bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr", "cn", "gh", "ma", "mn", "ng") else rows[0][1]
 
 
 def ingest(db, snapshot):
@@ -441,7 +458,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        single_case = scope[0] in ("bd", "bh", "kr", "cn", "gh", "ma", "mn", "ng") or scope[0] in (*PILOT_ALIASES, "bg", "bo", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope[2] == "test"
+        single_case = scope[0] in ("bd", "bh", "kr", "cn", "gh", "ma", "mn", "ng") or scope[0] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -512,7 +529,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] in ("bd", "bh", "kr", "cn", "gh", "ma", "mn", "ng") or scope["country"] in (*PILOT_ALIASES, "bg", "bo", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
+        if scope["country"] in ("bd", "bh", "kr", "cn", "gh", "ma", "mn", "ng") or scope["country"] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "rw":
@@ -546,7 +563,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("bg", "bo", "cg", "cy", "fr", "cz", "fi", "hu", "it", "jp", "kr", "my", "no", "pe", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("bg", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "no", "pe", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
