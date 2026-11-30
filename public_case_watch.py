@@ -1,5 +1,6 @@
 """Vocabulary shared by the local public-register reader and Bell's archive format."""
 
+from datetime import date
 import re
 
 
@@ -83,10 +84,24 @@ GREENBOOK_URL = "https://greenbook.nafdac.gov.ng/"
 CROATIA_UPHELD = "Constitutional complaint upheld in the published decision"
 CROATIA_SOURCE = "Narodne novine · Constitutional Court of the Republic of Croatia"
 CROATIA_URL = "https://narodne-novine.nn.hr/"
+BANGLADESH_AWARD = "Contract award published for the selected supplier"
+BANGLADESH_SOURCE = "Bangladesh Public Procurement Authority · contract awards"
+BANGLADESH_URL = "https://www.bppa.gov.bd/contract-award/contract-award-list.html"
+
+
+def bppa_dates(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Expected the notification and signing dates of the BPPA award.")
+    notified, signed = (date.fromisoformat(part) for part in value.split("."))
+    if signed < notified:
+        raise ValueError("The signing day precedes the notification in the BPPA award.")
+    return {"notification_date": notified.isoformat(), "contract_signing_date": signed.isoformat()}
+
+
 BAHRAIN_OPENED = "Financial Bid Opened"
 BAHRAIN_SOURCE = "Bahrain Tender Board · retained eTendering opening report"
 BAHRAIN_URL = "https://etendering.tenderboard.gov.bh/Tenders/publicDash"
-PUBLIC_SOURCES = {"mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -98,6 +113,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "bd": (BANGLADESH_AWARD,),
     "cn": (CHINA_CLEARANCE,),
     "gh": (GHANA_AWARD,),
     "bh": (BAHRAIN_OPENED,),
