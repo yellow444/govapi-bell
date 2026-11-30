@@ -69,6 +69,18 @@ REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
+VC_SOURCE = "Financial Services Authority · domestic insurance licence register"
+VC_URL = "https://fsasvg.com/licensed-insurance-and-pension-plans-2/"
+VC_INSURANCE = {"general": "Listed for motor and general insurance for the published period",
+                "long-term": "Listed for long-term insurance for the published period"}
+
+
+def vc_period(year):
+    if not isinstance(year, str) or not re.fullmatch(r"[1-9][0-9]{3}", year):
+        raise ValueError("Expected the calendar year of the published FSA licence period.")
+    return {"licence_period_start": f"{year}-01-01", "licence_period_end": f"{year}-12-31"}
+
+
 LAOREG_LISTED = "Product registration listed in the FDD dashboard"
 LAOREG_SOURCE = "Lao Food and Drug Department · LAOREG Registered Products Dashboard"
 LAOREG_URL = "https://laoreg.online/dash/index.php"
@@ -143,7 +155,7 @@ TONGA_CT_SOURCE = "Ministry of Revenue and Customs · CT Registration"
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -158,6 +170,7 @@ PUBLIC_LABELS = {
     "xk": (KOSOVO_AWARD,),
     **COMPANY_STATES,
     "to": (TONGA_CT_LISTED,),
+    "vc": tuple(VC_INSURANCE.values()),
     "la": (LAOREG_LISTED,),
     "ae": (ECAS_ISSUED,),
     "ma": (ONSSA_APPROVAL, ONSSA_SUSPENDED),
