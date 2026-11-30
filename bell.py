@@ -38,7 +38,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if environment != "prod" or not fixed_alias(reference):
             raise ValueError("Public register observations require prod and a fixed local alias.")
         params["watch"] = "1"
-    if country == "my":
+    if country in ("my", "jp"):
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
@@ -76,6 +76,21 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         return {"schema": 1, "country": country, "organization": organization, "environment": environment,
                 "items": [{"id": f"vat:{reference}:processed", "subject": reference + " · VAT return processed",
                            "received_at": stamp.astimezone(timezone.utc).isoformat()}]}
+    if country == "jp":
+        from public_case_watch import fixed_alias
+
+        binding = status.get("binding")
+        listed = status.get("selected_notice_listed")
+        if (environment != "test" or status.get("environment") != "test" or status.get("country") != "jp"
+                or status.get("kind") != "e-Gov verification application" or not fixed_alias(reference)
+                or type(listed) is not bool or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
+            raise ValueError("Expected a matched e-Gov verification application and notice.")
+        items = []
+        if listed:
+            items.append({"id": f"receipt:{reference}:notice-listed", "subject": f"{reference} · Selected application notice listed",
+                          "received_at": datetime.now(timezone.utc).isoformat()})
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "case_binding": (reference, binding), "items": items}
     if country == "se":
         from swedish_mail_observation import distribution_observation
 
@@ -176,6 +191,8 @@ def read_snapshot(path):
             raise ValueError("Read public register observations with --public-case.")
         if country == "my" and environment != "demo":
             raise ValueError("Use --provider-events my for a matched sandbox invoice.")
+        if country == "jp" and environment != "demo":
+            raise ValueError("Use --provider-events jp for a matched verification application notice.")
         if country == "ua":
             raise ValueError("Read published complaint milestones with --provider-events ua.")
         if country == "za":
@@ -213,12 +230,15 @@ def read_snapshot(path):
     return data
 
 
-def myinvois_archive_binding(connection):
+def single_case_binding(connection, country):
+    from public_case_watch import fixed_alias
+
     rows = connection.execute("SELECT alias, binding FROM public_cases LIMIT 2").fetchall()
-    if (len(rows) != 1 or rows[0][0] != MY_PILOT_ALIAS or not isinstance(rows[0][1], str)
+    if (len(rows) != 1 or not fixed_alias(rows[0][0]) or country == "my" and rows[0][0] != MY_PILOT_ALIAS
+            or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
-        raise ValueError("The Bell database has no unique MyInvois pilot invoice binding.")
-    return rows[0][1]
+        raise ValueError("The Bell database has no unique case binding for this provider.")
+    return rows[0][1] if country == "my" else list(rows[0])
 
 
 def ingest(db, snapshot):
@@ -238,18 +258,18 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        myinvois = scope[0] == "my" and scope[2] == "test"
-        if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or myinvois:
+        single_case = scope[0] in ("jp", "my") and scope[2] == "test"
+        if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
-            if myinvois and connection.execute("SELECT 1 FROM messages LIMIT 1").fetchone():
-                myinvois_archive_binding(connection)
+            if single_case and connection.execute("SELECT 1 FROM messages LIMIT 1").fetchone():
+                single_case_binding(connection, scope[0])
             connection.execute("INSERT OR IGNORE INTO public_cases VALUES (?, ?)", (alias, binding))
             existing = connection.execute("SELECT binding FROM public_cases WHERE alias = ?", (alias,)).fetchone()
             if existing[0] != binding:
                 raise ValueError("This alias already tracks a different record in this archive.")
-            if myinvois:
-                binding = myinvois_archive_binding(connection)
+            if single_case:
+                binding = single_case_binding(connection, scope[0])
         count_before = connection.total_changes
         connection.executemany("INSERT OR IGNORE INTO messages VALUES (?, ?, ?)", items)
         added = connection.total_changes - count_before
@@ -259,7 +279,7 @@ def ingest(db, snapshot):
         "schema": 1, "country": scope[0], "organization": scope[1],
         "environment": scope[2], "items": rows,
     }
-    if myinvois:
+    if single_case:
         feed["case_binding"] = binding
     feed.update(public_attribution(scope[0], scope[2]))
     if scope[0] == "np":
@@ -279,8 +299,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] == "my" and scope["environment"] == "test":
-            feed["case_binding"] = myinvois_archive_binding(connection)
+        if scope["country"] in ("jp", "my") and scope["environment"] == "test":
+            feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
@@ -311,7 +331,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "my", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("fr", "cz", "fi", "jp", "my", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
