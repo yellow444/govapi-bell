@@ -120,6 +120,16 @@ Start with the original receipt or webhook body and the expected source record f
 
 In the Poland plugin, copy the local alias of an acknowledged synthetic FA(3). Keep Core running and use `--ksef-receipt --environment test` in Bell. The archive records when GovAPI matched the source invoice to its UPO. Each local alias produces one notification even if the command runs again. Load the exported file in Core with `--bell-feed` for the Poland view and read-only MCP clients. [Commands for Core and Bell](https://github.com/yellow444/govapi-core/blob/main/docs/countries/pl/KSEF_TEST.md#run-the-pilot)
 
+### Observe an invoice as its buyer
+
+With the buyer authorized and its invoice mapped to a local alias in Core, run:
+
+```sh
+python bell.py --provider-events pl --reference my-buyer --organization my-office --environment test --db pl-buyer.sqlite --output pl-buyer.json
+```
+
+Bell records when it first observed Core retrieve the matching invoice XML as the buyer. The entry contains the local alias and observation time in UTC. Repeating the command preserves that time. Use a separate database for each buyer invoice and keep the feed and its binding local. The sender's UPO uses the separate command above.
+
 ## Observe a public case
 
 Use `--public-case au|dk|ee|nz` to record the first observation of each distinct published status under a fixed local alias. The command reads one case through local Core, using `--environment prod`. To collect another observation, run the same command again. The local observation timestamp remains the same when the same status reappears. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/PUBLIC_STATUS_OBSERVATIONS.md)
