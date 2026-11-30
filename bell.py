@@ -22,7 +22,7 @@ ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 MY_PILOT_ALIAS = "my-pilot-invoice"
 BJ_CONFIRMED = "DGI confirmation security elements received"
 CY_ACCEPTED = "Email request accepted by CY Notify TEST"
-PILOT_ALIASES = {"bj": "my-emecef-test", "cy": "my-cy-test-email", "cg": "my-sfec-test", "no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
+PILOT_ALIASES = {"cd": "my-edef-test", "bj": "my-emecef-test", "cy": "my-cy-test-email", "cg": "my-sfec-test", "no": "my-tt02-message", "it": "my-io-test", "my": MY_PILOT_ALIAS}
 POST_RECEIPT_ENVIRONMENTS = {"ci": "test", "do": "prod", "es": "test", "jo": "prod", "md": "test", "pk": "test", "se": "test", "ua": "prod", "uy": "prod", "za": "prod", "zm": "prod"}
 CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
@@ -246,13 +246,17 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 "case_binding": (reference, binding),
                 "items": [{"id": f"receipt:{reference}:{codes[state]}", "subject": f"{reference} · {state}",
                            "received_at": datetime.now(timezone.utc).isoformat()}]}
-    if country == "bj":
+    if country in ("bj", "cd"):
+        prefix, kind, source = (
+            ("emecef", "e-MECeF TEST sale", "DGI e-MECeF TEST · local invoice journal") if country == "bj" else
+            ("edef", "DGI RDC e-DEF TEST sale", "DGI RDC e-DEF TEST · local sale journal")
+        )
         binding = status.get("binding")
-        if (status.get("country") != country or status.get("environment") != "test" or status.get("kind") != "e-MECeF TEST sale"
-                or status.get("source") != "DGI e-MECeF TEST · local invoice journal" or status.get("state") != BJ_CONFIRMED
+        if (status.get("country") != country or status.get("environment") != "test" or status.get("kind") != kind
+                or status.get("source") != source or status.get("state") != BJ_CONFIRMED
                 or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
-            raise ValueError("Expected the matching e-MECeF TEST fiscal confirmation receipt.")
-        item = {"id": f"emecef:{reference}:confirmed", "subject": f"{reference} · {BJ_CONFIRMED}",
+            raise ValueError("Expected the matching DGI TEST fiscal confirmation receipt.")
+        item = {"id": f"{prefix}:{reference}:confirmed", "subject": f"{reference} · {BJ_CONFIRMED}",
                 "received_at": datetime.now(timezone.utc).isoformat()}
         return {"schema": 1, "country": country, "organization": organization, "environment": environment,
                 "case_binding": (reference, binding), "items": [item]}
@@ -418,7 +422,7 @@ def read_snapshot(path):
             raise ValueError("Invalid snapshot context.")
         if country in PUBLIC_COUNTRIES and environment != "demo" and (country != "fi" or environment == "prod"):
             raise ValueError("Read public register observations with --public-case.")
-        if country in ("bj", "cy") or country in PILOT_ALIASES and environment != "demo":
+        if country in ("bj", "cd", "cy") or country in PILOT_ALIASES and environment != "demo":
             raise ValueError("Use --provider-events with the fixed alias of the sandbox pilot.")
         if country == "jp" and environment != "demo":
             raise ValueError("Use --provider-events jp for a matched verification application notice.")
@@ -527,7 +531,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("The TT02 publication changed in the provider feed.")
-        if scope[0] in ("bj", "cy", "it", "cg") and single_case:
+        if scope[0] in ("bj", "cd", "cy", "it", "cg") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The sandbox milestone or its provider time changed.")
@@ -620,7 +624,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("ws", "vu", "bg", "bj", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "no", "pe", "ph", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("ws", "vu", "bg", "bj", "cd", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "no", "pe", "ph", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
