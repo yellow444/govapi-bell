@@ -4,21 +4,29 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from bell import RW_RECEIPT, ingest, provider_snapshot, read_archive
+from bell import NE_RECEIPT, RW_RECEIPT, ingest, provider_snapshot, read_archive
 
 
 class RwandaBellTests(TestCase):
     def test_source_clock_is_separate_from_local_observation(self):
-        status = {"country":"rw", "kind":"Rwanda VSDC normal-sale receipt", "environment":"test", "environment_source":"operator-declared", "state":RW_RECEIPT,
+        for country, environment in (("rw", "test"), ("ne", "demo"), ("ne", "test"), ("ne", "prod")):
+            with self.subTest(country=country, environment=environment):
+                self.check_device_receipt(country, environment)
+
+    def check_device_receipt(self, country, environment):
+        kind, label, source = (("Rwanda VSDC normal-sale receipt", RW_RECEIPT, "RRA VSDC") if country == "rw" else
+                               ("Niger SECeF local MCF receipt", NE_RECEIPT, "Niger SECeF · retained MCF close exchange and receipt"))
+        status = {"country":country, "kind":kind, "environment":environment, "source":source,
+                  "environment_source":"operator-declared", "state":label,
                   "receipt_issued_local":"2090-03-15T11:56:17", "binding":"a"*64}
         with patch("bell.HTTPConnection") as http:
             reply = http.return_value.getresponse.return_value
             reply.status = 200
             def snapshot(value):
                 reply.read.return_value = json.dumps(value).encode()
-                return provider_snapshot("rw","my-sale","local-office","test",8765)
+                return provider_snapshot(country,"my-sale","local-office",environment,8765)
             captured = snapshot(status)
-            for change in ({"environment":"prod"},{"environment_source":"provider"},{"receipt_issued_local":"2090-03-15T11:56:17Z"}):
+            for change in ({"environment":"other"},{"environment_source":"provider"},{"receipt_issued_local":"2090-03-15T11:56:17Z"}):
                 with self.assertRaises(ValueError):
                     snapshot({**status, **change})
             with TemporaryDirectory() as d:
