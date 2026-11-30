@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from bell import ingest, provider_snapshot, read_archive
-from public_case_watch import IR_FAILED, IR_SUCCESS, status_code
+from public_case_watch import IR_FAILED, IR_SUCCESS, IR_LIFECYCLE, IR_LIFECYCLE_SOURCE, status_code
 
 
 class IranInvoiceObservationTests(unittest.TestCase):
@@ -51,6 +51,17 @@ class IranInvoiceObservationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ingest(db, self.snapshot(later, result=IR_FAILED))
             self.assertEqual(read_archive(db, 10), feed)
+
+    def test_distinct_lifecycle_states_keep_their_first_observation_time(self):
+        first = self.snapshot("operator-declared", "specimen", IR_LIFECYCLE["AWAITING_REACTION"])
+        second = self.snapshot("operator-declared", "specimen", IR_LIFECYCLE["APPROVED"])
+        self.assertEqual(ingest(self.db, first)[0], 1)
+        count, feed = ingest(self.db, second)
+        self.assertEqual((count, len(feed["items"]), feed["source"]), (1, 2, IR_LIFECYCLE_SOURCE))
+        self.assertEqual(ingest(self.db, first), (0, feed))
+        self.assertEqual(read_archive(self.db, 10), feed)
+        with self.assertRaises(ValueError):
+            ingest(self.db, self.snapshot("operator-declared", "specimen", IR_SUCCESS))
 
     def test_legacy_read_and_later_live_check_preserve_the_original_source(self):
         _, old = ingest(self.db, self.snapshot("operator-declared"))
