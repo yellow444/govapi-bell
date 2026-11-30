@@ -36,6 +36,8 @@ Use Bell with a configured local Core instance to check delivery of an existing 
 
 French dossier milestones, Czech ISDS delivery events and Finnish Suomi.fi outbound events can also be archived for a configured record. Bell preserves the timestamps supplied by each provider and deduplicates repeated reads. [Archive dated provider events](SINGLE_ORGANIZATION.md#6-archive-dated-provider-events)
 
+For a published City of Helsinki feedback record, use `--public-case fi --environment prod` with a fixed Core alias. Bell records when it first observes each city processing status. Keep its archive separate from the organization's Suomi.fi QA events. [Helsinki setup and examples](https://github.com/yellow444/govapi-core/blob/main/docs/countries/fi/HELSINKI_FEEDBACK.md)
+
 Slovenia's eDavki beta can also archive the timestamp of a matching reply deposited for the original filing. [Slovenia guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/si/README.md)
 
 Use `receipt_snapshot.py` to match a saved operator receipt to a local alias. Pipe its output to `bell.py --input -`. The archive records the normalized outcome and when Bell first saw it. [Irish customs receipts](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ie/README.md) · [Icelandic document registrations](https://github.com/yellow444/govapi-core/blob/main/docs/countries/is/README.md) · [Singapore government invoice responses](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sg/README.md) · [Mauritius fiscalisation receipts](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mu/README.md)
@@ -69,3 +71,5 @@ GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and org
 For South Africa, import a selected public award from an original National Treasury monthly eTenders file. Bell records when the organization first observed its active status. [GovAPI operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) · [National Treasury source](https://data.etenders.gov.za/Home/ReleasesFiles)
 
 For Guyana, use `--public-case gy` with a fixed local alias to archive the first observation of an EIA exemption notice published by the Environmental Protection Agency. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gy/README.md)
+
+For a Zürich infrastructure report, use `--public-case ch` with a fixed city report alias. Bell records the first local observation for each municipal status. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ch/ZURICH_REPORTS.md)

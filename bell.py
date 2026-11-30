@@ -12,6 +12,7 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
+from public_case_watch import HELSINKI_SOURCE, HELSINKI_URL
 from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 
@@ -21,14 +22,15 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "gy", "il", "lv", "mk", "nz", "ph")
+PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "fi", "gy", "il", "lv", "mk", "nz", "ph")
 TEST_MILESTONES = {"sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
 
 
 def provider_snapshot(country, reference, organization, environment, port):
     params = {"country": country, "reference": reference}
-    if country in (*PUBLIC_COUNTRIES, "ua"):
+    public_read = country in PUBLIC_COUNTRIES and (country != "fi" or environment == "prod")
+    if public_read or country == "ua":
         from public_case_watch import PUBLIC_STATES, fixed_alias
 
         if environment != "prod" or not fixed_alias(reference):
@@ -62,7 +64,9 @@ def provider_snapshot(country, reference, organization, environment, port):
                             or not isinstance(status.get("binding"), str)
                             or not re.fullmatch(r"[0-9a-f]{64}", status["binding"])):
         raise ValueError("Expected a published Prozorro complaint.")
-    if country in PUBLIC_COUNTRIES:
+    if country == "fi" and not public_read and status.get("kind") != "outbound message event":
+        raise ValueError("Select a Suomi.fi QA outbound message for provider events.")
+    if public_read:
         code, binding = status.get("code"), status.get("binding")
         if (status.get("environment") != "prod" or status.get("country") != country
                 or not isinstance(code, str) or code not in PUBLIC_STATES[country]
@@ -144,7 +148,7 @@ def read_snapshot(path):
                 country in POST_RECEIPT_ENVIRONMENTS and environment != POST_RECEIPT_ENVIRONMENTS[country] or
                 environment not in ("demo", "test", "prod") or not isinstance(data["items"], list)):
             raise ValueError("Invalid snapshot context.")
-        if country in PUBLIC_COUNTRIES and environment != "demo":
+        if country in PUBLIC_COUNTRIES and environment != "demo" and (country != "fi" or environment == "prod"):
             raise ValueError("Read public register observations with --public-case.")
         if country == "ua":
             raise ValueError("Read published complaint milestones with --provider-events ua.")
@@ -214,6 +218,8 @@ def ingest(db, snapshot):
         "schema": 1, "country": scope[0], "organization": scope[1],
         "environment": scope[2], "items": rows,
     }
+    if scope[0] == "fi" and scope[2] == "prod":
+        feed.update(source=HELSINKI_SOURCE, source_url=HELSINKI_URL)
     if scope[0] == "np":
         feed["environment_source"] = snapshot["environment_source"]
     return added, feed
@@ -231,6 +237,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if scope["country"] == "fi" and scope["environment"] == "prod":
+            feed.update(source=HELSINKI_SOURCE, source_url=HELSINKI_URL)
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
             if profile is None or profile["source"] != "operator-declared":
@@ -274,6 +282,8 @@ def main():
             parser.error("A provider lookup requires a valid local --reference alias.")
         if not ORGANIZATION.fullmatch(args.organization or "") or not args.environment:
             parser.error("A provider lookup requires a local --organization alias and --environment.")
+        if args.public_case and args.environment != "prod":
+            parser.error("Public observations require --environment prod.")
         if args.ksef_receipt and args.environment != "test":
             parser.error("The KSeF receipt workflow requires --environment test.")
         if args.provider_events and args.environment != ("prod" if country in ("fr", "ua") else "test"):

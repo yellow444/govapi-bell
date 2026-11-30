@@ -35,11 +35,15 @@ XPLAN_STAGES = {
 }
 
 
-ZURICH_STATES = ("fixed - council", "external")
+ZURICH_STATES = ("fixed - council", "external", "confirmed", "not contactable", "jurisdiction unk")
+HELSINKI_SOURCE = "City of Helsinki · Helsinki feedback API · CC BY 4.0"
+HELSINKI_URL = "https://hri.fi/data/en_GB/dataset/helsingin-kaupungin-palauterajapinta"
 
 
 PUBLIC_LABELS = {
     "ch": ZURICH_STATES,
+    "fi": ("PROCESSING", "READY"),
+    "gy": ("EIA exemption notice published",),
     "gy": ("EIA exemption notice published",),
     "mk": ("Concluded contract listed in the selected Bureau file",),
     "ph": ("Opinion listed without an applicability remark", "Opinion marked applicable",
