@@ -38,6 +38,8 @@ French dossier milestones, Czech ISDS delivery events and Finnish Suomi.fi outbo
 
 For a public policy proposal from Taiwan's JOIN platform, select its fixed Core alias with `--public-case tw --environment prod`. Bell records the first local observation of a supported proposal milestone. [Taiwan setup and dates](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tw/README.md)
 
+For a public Huế municipal field report, use `--public-case vn --environment prod` with a fixed alias. Bell records when the organization first sees a received report, a declined intake or a published handling result. [Viet Nam setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/vn/README.md)
+
 For a published City of Helsinki feedback record, use `--public-case fi --environment prod` with a fixed Core alias. Bell records when it first observes each city processing status. Keep its archive separate from the organization's Suomi.fi QA events. [Helsinki setup and examples](https://github.com/yellow444/govapi-core/blob/main/docs/countries/fi/HELSINKI_FEEDBACK.md)
 
 For a Sri Lankan RTI Commission order, use `--public-case lk` to record its first local observation. For Maldives tax appeals, use `--public-case mv` and give each Tribunal list its own alias. Both use `--environment prod`. The same appeal can appear in Completed and Ongoing at once. Each observation records what its named register showed. [Sri Lanka setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/lk/README.md) · [Maldives setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mv/README.md)

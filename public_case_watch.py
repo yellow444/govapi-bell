@@ -52,7 +52,21 @@ JOIN_URL = "https://join.gov.tw/idea/index"
 JOIN_STATES = ("Endorsement threshold not reached", "Agency response published")
 
 
+HUE_SOURCE = "City of Huế · Hue-S public field reports"
+HUE_URL = "https://tuongtac.hue.gov.vn/"
+HUE_STATES = ("Field report received", "Handling result published", "Field report not accepted")
+PUBLIC_SOURCES = {"fi": (HELSINKI_SOURCE, HELSINKI_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
+
+
+def public_attribution(country, environment):
+    if environment == "prod" and country in PUBLIC_SOURCES:
+        source, url = PUBLIC_SOURCES[country]
+        return {"source": source, "source_url": url}
+    return {}
+
+
 PUBLIC_LABELS = {
+    "vn": HUE_STATES,
     "tw": JOIN_STATES,
     "lk": (SRI_LANKA_RTI_ORDER,),
     "ke": tuple(KENYA_REVIEW_STATES.values()),

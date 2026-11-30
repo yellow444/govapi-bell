@@ -12,7 +12,7 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
-from public_case_watch import HELSINKI_SOURCE, HELSINKI_URL, JOIN_SOURCE, JOIN_URL
+from public_case_watch import public_attribution
 from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
 
 
@@ -22,7 +22,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "fi", "gy", "il", "ke", "lk", "lv", "mk", "mv", "nz", "ph", "tw")
+PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "fi", "gy", "il", "ke", "lk", "lv", "mk", "mv", "nz", "ph", "tw", "vn")
 TEST_MILESTONES = {"my": ("MyInvois sandbox pilot invoice", "Invoice validated"),
                    "sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
@@ -226,10 +226,7 @@ def ingest(db, snapshot):
         "schema": 1, "country": scope[0], "organization": scope[1],
         "environment": scope[2], "items": rows,
     }
-    if scope[0] == "tw" and scope[2] == "prod":
-        feed.update(source=JOIN_SOURCE, source_url=JOIN_URL)
-    if scope[0] == "fi" and scope[2] == "prod":
-        feed.update(source=HELSINKI_SOURCE, source_url=HELSINKI_URL)
+    feed.update(public_attribution(scope[0], scope[2]))
     if scope[0] == "np":
         feed["environment_source"] = snapshot["environment_source"]
     return added, feed
@@ -247,10 +244,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] == "tw" and scope["environment"] == "prod":
-            feed.update(source=JOIN_SOURCE, source_url=JOIN_URL)
-        if scope["country"] == "fi" and scope["environment"] == "prod":
-            feed.update(source=HELSINKI_SOURCE, source_url=HELSINKI_URL)
+        feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
             if profile is None or profile["source"] != "operator-declared":
