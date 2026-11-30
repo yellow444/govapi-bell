@@ -39,7 +39,8 @@ TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certif
 
 def provider_snapshot(country, reference, organization, environment, port, *, vat_receipt=False):
     params = {"country": country, "reference": reference}
-    public_read = country in PUBLIC_COUNTRIES and (country != "fi" or environment == "prod")
+    eis_read = country == "ph" and environment == "test"
+    public_read = country in PUBLIC_COUNTRIES and (country not in ("fi", "ph") or environment == "prod")
     if public_read or country == "ua":
         from public_case_watch import PUBLIC_STATES, fixed_alias
 
@@ -48,7 +49,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         params["watch"] = "1"
     if country in PILOT_ALIASES and (environment != "test" or reference != PILOT_ALIASES[country]):
         raise ValueError("Use the fixed alias of the configured sandbox pilot.")
-    if country in PILOT_ALIASES or country in ("bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr"):
+    if eis_read or country in PILOT_ALIASES or country in ("bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr"):
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
@@ -56,7 +57,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if country != "gb" or environment != "test" or not re.fullmatch(r"vat-[0-9a-f]{20}", reference):
             raise ValueError("Select the UK sandbox VAT operation alias from Core.")
         path = "/api/hmrc-vat-test/return/" + reference
-    connection = HTTPConnection("127.0.0.1", port, timeout={"hn": 150, "ae": 60}.get(country, 20))
+    connection = HTTPConnection("127.0.0.1", port, timeout={"hn": 150, "ae": 60, "ph": 35}.get(country, 20))
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -86,6 +87,23 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         return {"schema": 1, "country": country, "organization": organization, "environment": environment,
                 "items": [{"id": f"vat:{reference}:processed", "subject": reference + " · VAT return processed",
                            "received_at": stamp.astimezone(timezone.utc).isoformat()}]}
+    if eis_read:
+        from public_case_watch import fixed_alias
+
+        labels = {"verified": "Invoice passed EIS TEST verification", "failed": "Invoice failed EIS TEST verification",
+                  "processing": "EIS submission processing", "unavailable": "EIS submission could not be processed"}
+        stage, binding = status.get("result_stage"), status.get("binding")
+        if (status.get("country") != "ph" or status.get("environment") != "test" or not fixed_alias(reference)
+                or status.get("kind") != "BIR EIS TEST invoice inquiry" or not isinstance(stage, str)
+                or stage not in labels or status.get("state") != labels[stage]
+                or not isinstance(binding, str) or not re.fullmatch("[a-f0-9]{64}", binding)):
+            raise ValueError("Expected a matched BIR EIS certification result.")
+        items = []
+        if stage in ("verified", "failed"):
+            items.append({"id": f"eis:{reference}:{stage}", "subject": f"{reference} · {labels[stage]}",
+                          "received_at": datetime.now(timezone.utc).isoformat()})
+        return {"schema": 1, "country": country, "organization": organization, "environment": environment,
+                "case_binding": [reference, binding], "items": items}
     if country == "pe":
         from public_case_watch import fixed_alias
 
@@ -438,7 +456,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw", "kr", "ae", "cn", "gh", "ma", "mn", "ng") else rows[0][1]
+    return list(rows[0]) if country in ("bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "kr", "ae", "cn", "gh", "ma", "mn", "ng") else rows[0][1]
 
 
 def ingest(db, snapshot):
@@ -458,7 +476,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        single_case = scope[0] in ("bd", "bh", "kr", "ae", "cn", "gh", "ma", "mn", "ng") or scope[0] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope[2] == "test"
+        single_case = scope[0] in ("bd", "bh", "kr", "ae", "cn", "gh", "ma", "mn", "ng") or scope[0] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -489,6 +507,10 @@ def ingest(db, snapshot):
                 known = connection.execute("SELECT subject FROM messages WHERE id = ?", (key,)).fetchone()
                 if known and known[0] != subject:
                     raise ValueError("An existing event has conflicting provider evidence.")
+        if scope[0] == "ph" and single_case:
+            known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
+            if len(items) > 1 or known and (not items or known[0] != items[0][0]):
+                raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
         if scope[0] == "pe" and items:
             previous = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if previous and previous[0] != items[0][0]:
@@ -529,7 +551,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] in ("bd", "bh", "kr", "ae", "cn", "gh", "ma", "mn", "ng") or scope["country"] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
+        if scope["country"] in ("bd", "bh", "kr", "ae", "cn", "gh", "ma", "mn", "ng") or scope["country"] in (*PILOT_ALIASES, "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] == "rw":
@@ -563,7 +585,7 @@ def main():
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")
-    mode.add_argument("--provider-events", choices=("bg", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "no", "pe", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
+    mode.add_argument("--provider-events", choices=("bg", "bo", "cg", "cy", "fr", "cz", "fi", "gr", "hu", "it", "jp", "kr", "my", "no", "pe", "ph", "pt", "ro", "rs", "rw", "se", "sk", "si", "ua"),
                       help="Archive dated milestones for an authorized record through local Core.")
     parser.add_argument("--reference", help="Local Core alias for the record.")
     parser.add_argument("--organization", help="Local organization alias.")
