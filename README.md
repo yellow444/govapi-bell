@@ -169,9 +169,8 @@ Use `--public-case et --reference my-order --environment prod` with a ministry r
 ## Grenada · Insurance broker registration notices
 
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
-## United States · Chicago 311
 
-### Madrid protection actions
+## Madrid protection actions
 
 An organization can archive published actions for one international trademark registration and one designated office. Configure a local alias in Core with an official Madrid XML extract. Run the command below and keep the database and feed outside the checkouts.
 
@@ -181,9 +180,15 @@ python bell.py --madrid ch --reference my-mark --organization my-office --enviro
 
 Point Core at the exported file with `--madrid-feed <local-feed>`. Run the import again with a newer official extract to record additional supported actions. Bell preserves the first local observation time and that observation's extract date. The extract supplies the record date from REGRDAT, publication date from PUBDATE and any notification date from NOTDATE. A changed or newly supplied date for an existing document causes Bell to keep the prior archive and reject the incoming import for review. The notification date describes WIPO's record of the action. Delivery to your organization remains a separate check. This history covers supported published protection actions. A statement or refusal requires reading the relevant office's decision for its exact scope. [Madrid Monitor and transaction glossary](https://www3.wipo.int/madrid/monitor/en/)
 
-### Qatar domain disputes
+## National domain disputes
+
+Use the country code `fm`, `pw`, `so`, `tj`, `tm`, `tv` or `ve` with `--public-case` to retain the WIPO outcome for one configured domain and complainant. Run the same command with the same database to retain the original local observation time. The country guide lists the outcomes established for that jurisdiction. [WIPO setup and national guides](https://github.com/yellow444/govapi-core/blob/main/docs/countries/WIPO_DOMAIN_CASES.md)
+
+## Qatar domain disputes
 
 Use `--public-case qa --reference my-domain --environment prod` with one organization alias, a dedicated local database and the WIPO case configured in Core. Bell records when the organization first observed the published outcome. The export includes a decision date for a transfer order and no date for an index-only termination. The archive describes publication evidence. The parties' direct communications and registry implementation remain separate. [WIPO Qatar procedure](https://www.wipo.int/en/web/amc/domain-name-disputes/cctld/qa/index) · [WIPO public case search](https://www.wipo.int/en/web/amc/domain-name-disputes/search/index)
+
+## United States · Chicago 311
 
 Configure a live Chicago 311 case under a private alias in Core. With Core running, record what the city currently publishes for that case.
 
