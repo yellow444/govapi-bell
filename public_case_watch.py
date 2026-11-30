@@ -71,11 +71,14 @@ CCI_APPROVAL = "Combination approval recorded in Section 31 order"
 CHINA_CLEARANCE = "Merger cleared without conditions in the SAMR weekly list"
 CHINA_SOURCE = "SAMR · retained weekly list of unconditional clearances"
 CHINA_URL = "https://www.samr.gov.cn/fldes/ajgs/wtjjz/index.html"
+GREENBOOK_ACTIVE = "Drug registration marked Active in Greenbook"
+GREENBOOK_SOURCE = "NAFDAC · Nigeria Greenbook registered products"
+GREENBOOK_URL = "https://greenbook.nafdac.gov.ng/"
 CROATIA_UPHELD = "Constitutional complaint upheld in the published decision"
 CROATIA_SOURCE = "Narodne novine · Constitutional Court of the Republic of Croatia"
 CROATIA_URL = "https://narodne-novine.nn.hr/"
 PUBLIC_SOURCES = {"cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
-                  "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
+                  "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
 def public_attribution(country, environment):
@@ -89,6 +92,7 @@ PUBLIC_LABELS = {
     "cn": (CHINA_CLEARANCE,),
     "bw": (BOTSWANA_APPROVAL,),
     "hr": (CROATIA_UPHELD,),
+    "ng": (GREENBOOK_ACTIVE,),
     "bb": ("Submitted", "Permitted"),
     "na": ("Under investigation", "Approved without conditions"),
     "id": ("Verifikasi", "Selesai"),
