@@ -177,6 +177,20 @@ def liberia_observation_times(key):
     return liberia_award_times(*parts)
 
 
+LC_EDITION = "2025-07-31"
+LC_SOURCE = "Saint Lucia Financial Services Regulatory Authority · registered insurers, July 2025"
+LC_URL = "https://fsrastlucia.org/index.php/insurance-pensions/insurance-companies/regulated-entities"
+LC_MANAGED = "Insurer listed under judicial management"
+LC_CLASSES = {"general": "General", "life-accident": "Long-term & Personal Accident",
+              "life-industrial-accident": "Long-term, Industrial Life & Personal Accident"}
+
+
+def lc_observation(business):
+    if not isinstance(business, str) or business not in LC_CLASSES:
+        raise ValueError("Expected a class printed in the FSRA register.")
+    return {"status": LC_MANAGED, "class_of_business": LC_CLASSES[business], "register_as_of": LC_EDITION}
+
+
 KW_EMONEY = ("Large e-Money Service Provider", "Small e-Money Service Provider")
 KW_SOURCE = "Central Bank of Kuwait · e-Money Services Providers register"
 KW_URL = "https://www.cbk.gov.kw/en/supervision/regulated-entities/e-payment-of-funds-companies/emoney-services-providers"
@@ -215,6 +229,19 @@ def kg_award_dates(value):
     if not date(2022, 1, 1) <= compiled <= date(2022, 9, 30) or (award - compiled).days > 2:
         raise ValueError("Dates exceed the selected Kyrgyz archive edition.")
     return {"award_date": award.isoformat(), "compiled_release_date": compiled.isoformat()}
+
+
+AZ_STATES = {"issued": "Payment institution licence issued", "revoked": "Payment institution licence revoked"}
+AZ_SOURCE = "Central Bank of Azerbaijan · payment institutions register"
+AZ_URL = "https://www.cbar.az/page-854/payment-institutions?language=en"
+
+
+def az_observation(value):
+    if not isinstance(value, str) or not re.fullmatch(r"(?:issued|revoked)\.[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Expected the selected payment licence event and Central Bank date.")
+    event, day = value.split(".")
+    field = "licence_issue_date" if event == "issued" else "licence_revocation_date"
+    return {"status": AZ_STATES[event], field: date.fromisoformat(day).isoformat()}
 
 
 SZ_NOTICE = "ENPF named the selected supplier as best evaluated tenderer in its intention notice"
@@ -262,7 +289,7 @@ def bs_observation(value):
 KOSOVO_AWARD = "Supplier listed on the archived award record"
 KOSOVO_SOURCE = "Kosovo PPRC · annual archive from the Open Contracting Partnership"
 KOSOVO_URL = "https://data.open-contracting.org/en/publication/115"
-PUBLIC_SOURCES = {"sz": (SZ_SOURCE, SZ_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -274,7 +301,9 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "lc": (LC_MANAGED,),
     "kw": KW_EMONEY,
+    "az": tuple(AZ_STATES.values()),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
     "lr": (LIBERIA_AWARD,),
