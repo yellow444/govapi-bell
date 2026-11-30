@@ -163,3 +163,7 @@ The archive records the first local observation after Core verifies the acknowle
 ## Grenada · Insurance broker registration notices
 
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
+
+## Burkina Faso billing software approval
+
+Select an existing DGI application in Core. Bell records its approval date and the first time your organization observed the public decision, with one application per local archive. Run `python bell.py --public-case bf --reference my-software --organization my-office --environment prod --core-port <port> --db <local-db> --output <local-feed>`. After restarting Core with this feed, read it through the screen or MCP. A supplier can compare the result with its separate DGI notification. [Core setup and invoice verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bf/README.md)
