@@ -62,11 +62,14 @@ HUE_STATES = ("Field report received", "Handling result published", "Field repor
 BOTSWANA_APPROVAL = "Unconditional merger approval in saved CCA decision"
 BOTSWANA_SOURCE = "Botswana Competition and Consumer Authority · operator-saved decision PDF"
 BOTSWANA_URL = "https://www.competitionauthority.co.bw/index.php/merger-decisions"
+REKABET_SOURCE = "Turkish Competition Authority · Competition Board decisions"
+REKABET_URL = "https://www.rekabet.gov.tr/tr/Kararlar"
+REKABET_APPROVAL = "Transaction authorized in Competition Board decision"
 CCI_SOURCE = "Competition Commission of India · Section 31 orders"
 CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
 CCI_APPROVAL = "Combination approval recorded in Section 31 order"
 PUBLIC_SOURCES = {"bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
-                  "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
+                  "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
 def public_attribution(country, environment):
@@ -85,6 +88,7 @@ PUBLIC_LABELS = {
     "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
     "tt": ("CEC issued", "Ack/RFI letter recorded", "Clarification letter recorded"),
+    "tr": (REKABET_APPROVAL,),
     "tw": JOIN_STATES,
     "lk": (SRI_LANKA_RTI_ORDER,),
     "ug": tuple(UGANDA_APPEAL_STATES.values()),
