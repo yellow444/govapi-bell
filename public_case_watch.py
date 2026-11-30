@@ -58,7 +58,11 @@ JOIN_STATES = ("Endorsement threshold not reached", "Agency response published")
 HUE_SOURCE = "City of Huế · Hue-S public field reports"
 HUE_URL = "https://tuongtac.hue.gov.vn/"
 HUE_STATES = ("Field report received", "Handling result published", "Field report not accepted")
-PUBLIC_SOURCES = {"fi": (HELSINKI_SOURCE, HELSINKI_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
+CCI_SOURCE = "Competition Commission of India · Section 31 orders"
+CCI_URL = "https://www.cci.gov.in/combination/orders-section31"
+CCI_APPROVAL = "Combination approval recorded in Section 31 order"
+PUBLIC_SOURCES = {"fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+                  "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
 def public_attribution(country, environment):
@@ -69,6 +73,7 @@ def public_attribution(country, environment):
 
 
 PUBLIC_LABELS = {
+    "in": (CCI_APPROVAL,),
     "tz": ("Appeal decision listed in PPAA register",),
     "vn": HUE_STATES,
     "tt": ("CEC issued", "Ack/RFI letter recorded", "Clarification letter recorded"),
