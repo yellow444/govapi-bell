@@ -156,7 +156,7 @@ To follow one published PPAA decision, start Core with the Tanzania plugin and a
 
 ## Senegal procurement appeals
 
-A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md)
+A team following a procurement appeal can read the original ARCOP decision PDF in Core and record the first successful check in Bell. Configure a separate local alias and archive for each decision. Keep the document, claimant and case references outside Git. [Senegal guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sn/README.md#follow-a-suppliers-procurement-appeal)
 
 ```sh
 python bell.py --public-case sn --reference my-appeal --organization my-office --environment prod --core-port 8765 --db /private/appeal.sqlite --output /private/appeal-feed.json
