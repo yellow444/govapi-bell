@@ -105,3 +105,7 @@ python bell.py --provider-events it --reference my-io-test --organization local-
 ```
 
 Select the same archive and export on subsequent reads. Core and the read-only MCP expose the provider creation time. [App IO pilot and verification](https://github.com/yellow444/govapi-core/blob/main/docs/countries/it/README.md)
+
+## Botswana CCA merger decisions
+
+Run `--public-case bw --reference my-merger --environment prod` against Core after configuring a locally retained original decision PDF. Use a single organization alias and an external Bell database. Its observation time records when that organization first read the supported approval in the saved file. The PDF's closing dateline is available separately in Core. [Botswana guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bw/README.md)
