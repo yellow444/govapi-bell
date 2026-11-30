@@ -13,7 +13,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
 from public_case_watch import AZ_STATES, az_observation
-from public_case_watch import UZ_REISSUE, uz_observation
+from public_case_watch import sz_publication, UZ_REISSUE, uz_observation
 from public_case_watch import lc_observation
 from public_case_watch import LIBERIA_AWARD, liberia_observation_key
 from public_case_watch import LI_TRUST, li_trust_observation, KG_AWARD, kg_award_dates, BS_STATES, bs_observation, VC_INSURANCE, vc_period, KOSOVO_AWARD, LAOREG_LISTED, laoreg_dates, BANGLADESH_AWARD, bppa_dates, public_attribution
@@ -32,7 +32,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("az", "lc", "kw", "uz", "li", "lr", "kg", "bs", "vc", "xk", "to", "pg", "sb", "la", "ae", "au", "bb", "bd", "bh", "bt", "bw", "ch", "cn", "dk", "ee", "fi", "gh", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "ma", "mk", "mn", "mo", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
+PUBLIC_COUNTRIES = ("sz", "az", "lc", "kw", "uz", "li", "lr", "kg", "bs", "vc", "xk", "to", "pg", "sb", "la", "ae", "au", "bb", "bd", "bh", "bt", "bw", "ch", "cn", "dk", "ee", "fi", "gh", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "ma", "mk", "mn", "mo", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
 RW_RECEIPT = "Normal-sale receipt issued by the VSDC"
 NE_RECEIPT = "Sale closed by the local MCF"
 TEST_MILESTONES = {"cg": ("SFEC sandbox sales invoice", "Invoice fiscally certified"),
@@ -354,6 +354,13 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                     "case_binding": (reference, binding),
                     "items": [{"id": f"cbar-licence:{reference}:{value}", "subject": f"{reference} · {observation['status']}",
                                "received_at": datetime.now(timezone.utc).isoformat()}]}
+        if country == "sz":
+            notice = sz_publication(status.get("notice_published_on"))
+            value = notice["notice_published_on"]
+            return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
+                    "case_binding": (reference, binding),
+                    "items": [{"id": f"esppra-intention:{reference}:{value}", "subject": f"{reference} · {notice['status']}",
+                               "received_at": datetime.now(timezone.utc).isoformat()}]}
         if country == "uz":
             reason = next(k for k, label in UZ_REISSUE.items() if label == PUBLIC_STATES[country][code])
             value = f"{reason}.{status.get('order_date')}.{status.get('licence_issue_date')}"
@@ -533,7 +540,7 @@ def read_snapshot(path):
             raise ValueError("Read the SIAT batch using --provider-events bo.")
         if country == "hu":
             raise ValueError("Read NAV processing observations with --provider-events hu.")
-        if country in ("la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "lc", "az"):
+        if country in ("la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az"):
             raise ValueError(f"Read the selected public record using --public-case {country}.")
         if country == "kr":
             raise ValueError("Read a KIPRISPlus document with --provider-events kr.")
@@ -584,7 +591,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "ne", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "lc", "az") else rows[0][1]
+    return list(rows[0]) if country in ("ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "ne", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az") else rows[0][1]
 
 
 def ingest(db, snapshot):
@@ -604,7 +611,7 @@ def ingest(db, snapshot):
                 raise ValueError("A CBMS receipt needs the operator's environment declaration.")
             connection.execute("CREATE TABLE IF NOT EXISTS cbms_profile (source TEXT PRIMARY KEY CHECK(source = 'operator-declared'))")
             connection.execute("INSERT OR IGNORE INTO cbms_profile (source) VALUES (?)", (snapshot["environment_source"],))
-        single_case = scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "lc", "az") or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope[2] == "test"
+        single_case = scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az") or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -641,7 +648,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
-        if scope[0] in ("bs", "kg", "lc", "li", "lr", "xk", "uz", "az") and single_case:
+        if scope[0] in ("sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az") and single_case:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The observation conflicts with the original archived record.")
@@ -685,7 +692,7 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
-        if scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "lc", "az") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
+        if scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"]))
         if scope["country"] in ("rw", "ne"):
