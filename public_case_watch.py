@@ -39,6 +39,7 @@ ZURICH_STATES = ("fixed - council", "external", "confirmed", "not contactable", 
 HELSINKI_SOURCE = "City of Helsinki · Helsinki feedback API · CC BY 4.0"
 HELSINKI_URL = "https://hri.fi/data/en_GB/dataset/helsingin-kaupungin-palauterajapinta"
 SRI_LANKA_RTI_ORDER = "RTI Commission order published"
+HONDURAS_ACK = "Commission acknowledged merger notification"
 UGANDA_APPEAL_STATES = {"published": "PPDA Appeals Tribunal decision published",
                         "struck out": "Application struck out in published Tribunal decision",
                         "dismissed": "Application dismissed in published Tribunal decision"}
@@ -85,6 +86,7 @@ PUBLIC_LABELS = {
     "ch": ZURICH_STATES,
     "fi": ("PROCESSING", "READY"),
     "gy": ("EIA exemption notice published",),
+    "hn": (HONDURAS_ACK,),
     "gy": ("EIA exemption notice published",),
     "mk": ("Concluded contract listed in the selected Bureau file",),
     "ph": ("Opinion listed without an applicability remark", "Opinion marked applicable",

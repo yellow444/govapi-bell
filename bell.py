@@ -23,7 +23,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "fi", "gy", "il", "in", "ke", "lk", "lv", "mk", "mv", "nz", "ph", "tt", "tw", "tz", "ug", "vn")
+PUBLIC_COUNTRIES = ("au", "ch", "dk", "ee", "fi", "gy", "hn", "il", "in", "ke", "lk", "lv", "mk", "mv", "nz", "ph", "tt", "tw", "tz", "ug", "vn")
 TEST_MILESTONES = {"my": ("MyInvois sandbox pilot invoice", "Invoice validated"),
                    "sk": ("eDesk delivery notice", "Delivery notice received"),
                    "si": ("incoming tax authority reply", "Reply deposited")}
@@ -42,7 +42,7 @@ def provider_snapshot(country, reference, organization, environment, port):
         params["watch"] = "1"
     query = urlencode(params)
     path = "/api/ksef-test/applications/" + reference if country == "pl" else "/api/provider-status?" + query
-    connection = HTTPConnection("127.0.0.1", port, timeout=20)
+    connection = HTTPConnection("127.0.0.1", port, timeout=150 if country == "hn" else 20)
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
