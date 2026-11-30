@@ -187,6 +187,7 @@ Rechecking the same active registration keeps one observation. In Core or MCP, `
 
 For a retained SPT import acknowledgement, choose `--provider-events by`, the receipt’s local alias and its declared environment, using a separate database. A `specimen` archive records the ministry’s published example. The printed local receipt time and Bell’s first observation time remain distinct. [SPT setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/by/SPT_IMPORT.md#record-a-first-observation-for-one-organization)
 
+
 ## Iran · Invoice processing inquiry
 
 An issuer can archive the first local reading of one retained v2 invoice processing result. Start Core with the Iran manifest, the private response files and the original alias. Use the same environment declaration in Bell.
@@ -196,3 +197,5 @@ python bell.py --provider-events ir --reference my-invoice --environment specime
 ```
 
 The published by-reference example records a processing rejection that matches the original POST acknowledgement. Bell adds one observation, then zero on repeat. Use a separate archive for each invoice. Select `test` or `prod` only for an operator’s response obtained in that environment. The first-observed timestamp is local. For the buyer’s reaction, use the separate provider operation described in the [Iran guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ir/README.md).
+
+For an authenticated production inquiry, configure the live alias in Core. Use the same command with `--environment prod`. The first accepted result fixes the archive's `environment_source`. A direct response from the production API records `provider-endpoint`. A retained response records `operator-declared`. A repeat check of the same invoice through the other route keeps the original source and time. Older archives report `operator-declared` when reopened. [Authenticated inquiry setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ir/LIVE_INQUIRY.md)
