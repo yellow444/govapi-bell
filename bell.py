@@ -383,14 +383,15 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
     if country == "ir":
         from public_case_watch import PUBLIC_STATES
 
+        source = iran_environment_source(environment, status.get("environment_source"))
         code, binding = status.get("code"), status.get("binding")
         if (status.get("country") != "ir" or status.get("environment") != environment
-                or status.get("environment_source") != "operator-declared" or not isinstance(code, str)
+                or not isinstance(code, str)
                 or code not in PUBLIC_STATES["ir"] or not isinstance(binding, str)
                 or not re.fullmatch(r"[a-f0-9]{64}", binding)):
             raise ValueError("The Iranian invoice response does not match the declared environment and record.")
         return {"schema": 1, "country": country, "organization": organization, "environment": environment,
-                "environment_source": "operator-declared", "case_binding": (reference, binding),
+                "environment_source": source, "case_binding": (reference, binding),
                 "items": [{"id": f"watch:{reference}:{code}", "subject": f"{reference} · {PUBLIC_STATES['ir'][code]}",
                            "received_at": datetime.now(timezone.utc).isoformat()}]}
     if public_read:
@@ -698,6 +699,24 @@ def single_case_binding(connection, country):
     return list(rows[0]) if country in ("pl", "ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn", "ne", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn", "by") else rows[0][1]
 
 
+def iran_environment_source(environment, source):
+    if (source == "operator-declared" and environment in ("specimen", "test", "prod")
+            or source == "provider-endpoint" and environment == "prod"):
+        return source
+    raise ValueError("Invalid source for the Iranian invoice environment.")
+
+
+def iran_archive_source(connection, environment):
+    table = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ir_observation_source'").fetchone()
+    if table is None:
+        # Older archives could only be created from operator-declared captures.
+        return iran_environment_source(environment, "operator-declared")
+    rows = connection.execute("SELECT source FROM ir_observation_source JOIN messages ON messages.id = message_id LIMIT 2").fetchall()
+    if len(rows) != 1:
+        raise ValueError("The Iranian invoice archive is missing its original observation source.")
+    return iran_environment_source(environment, rows[0][0])
+
+
 def has_buyer_binding(connection):
     # Older Polish sender archives have no case-binding table.
     return connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='public_cases'").fetchone() is not None
@@ -743,9 +762,8 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1 or known and known[0] != items[0][0]:
                 raise ValueError("The sandbox milestone or its provider time changed.")
-        if scope[0] == "ir" and (scope[2] not in ("specimen", "test", "prod")
-                                 or snapshot.get("environment_source") != "operator-declared"):
-            raise ValueError("An Iranian invoice requires its declared capture environment.")
+        if scope[0] == "ir":
+            iran_source = iran_environment_source(scope[2], snapshot.get("environment_source"))
         if scope[0] == "ne" and snapshot.get("environment_source") != "operator-declared":
             raise ValueError("The MCF capture requires an explicit environment declaration.")
         if scope[0] in ("rw", "tn") and (scope[2] != "test" or snapshot.get("environment_source") != "operator-declared"):
@@ -779,6 +797,13 @@ def ingest(db, snapshot):
         count_before = connection.total_changes
         connection.executemany("INSERT OR IGNORE INTO messages VALUES (?, ?, ?)", items)
         added = connection.total_changes - count_before
+        if scope[0] == "ir":
+            if added:
+                connection.execute("CREATE TABLE IF NOT EXISTS ir_observation_source "
+                                   "(message_id TEXT PRIMARY KEY NOT NULL REFERENCES messages(id), source TEXT NOT NULL)")
+                connection.execute("INSERT INTO ir_observation_source (message_id, source) VALUES (?, ?)",
+                                   (items[0][0], iran_source))
+            iran_source = iran_archive_source(connection, scope[2])
         rows = [dict(row) for row in connection.execute("SELECT * FROM messages ORDER BY received_at DESC, id")]
         connection.commit()
     feed = {
@@ -788,7 +813,9 @@ def ingest(db, snapshot):
     if single_case:
         feed["case_binding"] = binding
     feed.update(public_attribution(scope[0], scope[2], rows))
-    if scope[0] in ("ir", "rw", "ne", "tn"):
+    if scope[0] == "ir":
+        feed["environment_source"] = iran_source
+    if scope[0] in ("rw", "ne", "tn"):
         feed["environment_source"] = "operator-declared"
     if scope[0] == "np":
         feed["environment_source"] = snapshot["environment_source"]
@@ -811,7 +838,9 @@ def read_archive(db, limit):
         if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "kh", "tl", "sn", "by") or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"], rows))
-        if scope["country"] in ("ir", "rw", "ne", "tn"):
+        if scope["country"] == "ir":
+            feed["environment_source"] = iran_archive_source(connection, scope["environment"])
+        if scope["country"] in ("rw", "ne", "tn"):
             feed["environment_source"] = "operator-declared"
         if scope["country"] == "np":
             profile = connection.execute("SELECT source FROM cbms_profile").fetchone()
