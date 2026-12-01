@@ -170,6 +170,10 @@ Use `--public-case et --reference my-order --environment prod` with a ministry r
 
 Use `--public-case gd --reference my-broker --environment prod` with a selected GARFIN notice configured in Core. Bell records when the organization first observed the published result. The signed notice date and the date of registration expiry or requested cancellation remain visible after restart. [Grenada guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gd/README.md)
 
+## Lebanon · Published lot award and signing
+
+Configure one lot in Core and archive it for your organization with `--public-case lb --reference my-lot --environment prod`. Bell can retain the first local observation of the published award and later notice of contract signing for the same lot. It preserves the original observation times on repeat and asks for review if either published stage date changes. The archive reflects public procurement notices. A bidder can confirm delivery with its own award letter or other correspondence. [Lebanon setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/lb/README.md)
+
 ## Madrid protection actions
 
 An organization can archive published actions for one international trademark registration and one designated office. Configure a local alias in Core with an official Madrid XML extract. Run the command below and keep the database and feed outside the checkouts.
