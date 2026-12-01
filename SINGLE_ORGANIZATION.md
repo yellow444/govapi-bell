@@ -228,3 +228,7 @@ For an authenticated production inquiry, configure the live alias in Core. Use t
 ## Keep a national domain dispute observation
 
 Use the same country, local case alias and organization for each synchronization. The supported additional country codes are `fm`, `pw`, `so`, `tj`, `tm`, `tv` and `ve`. Each national guide names the outcomes that its source supports. Configure the original case number, domain and complainant in Core. Pass only the alias to Bell. A dedicated SQLite file retains the first observation. Core reads the exported archive offline when reopened with the same case mapping. [Setup and national guides](https://github.com/yellow444/govapi-core/blob/main/docs/countries/WIPO_DOMAIN_CASES.md)
+
+## Sierra Leone signed contracts
+
+Read a configured NPPA contract with `--public-case sl --reference my-award --organization my-office --environment prod`. Use a dedicated local SQLite file and export. Reopening the exported result in Core preserves the first observation and the published signature date. A supplier’s bid acknowledgement and primary-email notices belong to the separate Salone eGP filing process. [Setup](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sl/README.md)
