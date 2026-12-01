@@ -443,16 +443,14 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             if not isinstance(history, list) or not 1 <= len(history) <= len(LB_STATES):
                 raise ValueError("Expected the selected lot's published award and optional signing.")
             items = []
-            previous = ""
             observed_at = datetime.now(timezone.utc).isoformat()
             for stage, row in zip(LB_STATES, history):
                 if not isinstance(row, dict):
                     raise ValueError("Invalid Lebanon procurement stage.")
                 event = f"{stage}.{row.get('date')}"
                 confirmed = lb_observation(event)
-                if row != confirmed or confirmed["date"] < previous:
-                    raise ValueError("The award and signing stages must be in date order.")
-                previous = confirmed["date"]
+                if row != confirmed:
+                    raise ValueError("The award and signing stages must match their published dates.")
                 items.append({"id": f"lb-ppa:{reference}:{event}", "subject": f"{reference} · {confirmed['status']}",
                               "received_at": observed_at})
             if PUBLIC_STATES[country][code] != history[-1]["status"]:

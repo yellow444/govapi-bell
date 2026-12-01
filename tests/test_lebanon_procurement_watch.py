@@ -51,13 +51,21 @@ class LebanonProcurementWatch(TestCase):
                     ingest(archive, changed)
                 self.assertEqual(read_archive(archive, 25), original)
 
-    def test_requires_an_ordered_award_and_matching_summary(self):
+    def test_accepts_late_award_publication_after_signature(self):
+        delayed_award = {**AWARD, "date": "2026-03-10"}
+        earlier_signature = {**SIGNED, "date": "2026-03-06"}
+        snapshot = self.snapshot([delayed_award, earlier_signature])
+        self.assertEqual([item["id"] for item in snapshot["items"]], [
+            "lb-ppa:my-lot:award.2026-03-10",
+            "lb-ppa:my-lot:signed.2026-03-06",
+        ])
+
+    def test_requires_stage_order_and_matching_summary(self):
         for history, code in (
             ([SIGNED], None),
             ([AWARD, AWARD], None),
-            ([AWARD, {**SIGNED, "date": "2026-02-28"}], None),
             ([AWARD, {**SIGNED, "date": "2026-02-30"}], None),
-            ([AWARD, SIGNED], status_code(AWARD["status"])),
+            ([SIGNED, AWARD], status_code(AWARD["status"])),
         ):
             with self.assertRaises(ValueError):
                 self.snapshot(history, code=code)
