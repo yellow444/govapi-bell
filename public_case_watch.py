@@ -108,6 +108,9 @@ BHUTAN_URL = "https://www.moit.gov.bt/"
 MACAO_AWARD = "Written consultation awarded to the selected company"
 MACAO_SOURCE = "Macao Labour Affairs Bureau · written consultation award decision"
 MACAO_URL = "https://www.dsal.gov.mo/pt/standard/concurso_publico_c.html"
+KI_AWARD = "CPU published the award for the selected supplier"
+KI_SOURCE = "Kiribati Central Procurement Unit · awarded contracts"
+KI_URL = "https://procurement.gov.ki/-189"
 GHANA_AWARD = "Contract award approved for the selected supplier"
 GHANA_SOURCE = "Ghana Electronic Procurement System · contract award notice"
 GHANA_URL = "https://www.ghaneps.gov.gh/epps/viewAllAwardedContracts.do"
@@ -504,7 +507,7 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
-PUBLIC_SOURCES = {"sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -555,6 +558,7 @@ PUBLIC_LABELS = {
     "cn": (CHINA_CLEARANCE,),
     "bt": (BHUTAN_ACCEPTED,),
     "mo": (MACAO_AWARD,),
+    "ki": (KI_AWARD,),
     "gh": (GHANA_AWARD,),
     "bh": (BAHRAIN_OPENED,),
     "bw": (BOTSWANA_APPROVAL,),
