@@ -221,3 +221,13 @@ Connect the export with Core's `--vies-feed ../private/vies.json`. Select the sa
 ## Kiribati procurement award
 
 A supplier can retain the first local observation of a medium-value award in Kiribati's 2024 register. Configure the invitation and supplier under a private alias in Core. With Core running, run `python bell.py --public-case ki --reference my-tender --organization my-office --environment prod --db /private/ki-award.sqlite3 --output /private/ki-award.json`. Reopen Core with the same status configuration and `--bell-feed /private/ki-award.json`. A bot can request `list_notifications(country="ki", reference="my-tender")`. A repeated check preserves the original observation time. The supplier can confirm delivery of its formal award letter from its own correspondence. [Kiribati setup and evidence](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ki/README.md)
+
+### Nicaragua · La Gaceta
+
+Configure a local notice alias using the [Core guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ni/LA_GACETA.md). Run the following command once for a baseline and repeat it to check the publication status, issue, publication date and errata.
+
+```sh
+python bell.py --db /private/notice.sqlite --public-case ni --reference my-notice --organization office --environment prod --output /private/notice.json
+```
+
+Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
