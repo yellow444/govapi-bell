@@ -231,3 +231,13 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 ```
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
+
+### Guinea-Bissau · DGCP procurement
+
+Configure a process alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gw/README.md#dgcp-procurement-registers). Each check reads both 2025 PDFs. Keep one archive per process.
+
+```sh
+python bell.py --db /private/tender.sqlite --public-case gw --reference my-tender --organization office --environment prod --output /private/tender.json
+```
+
+The first successful check records a baseline. Repeat it to compare the award, supplier digest, dates and contract details. A failed read leaves the last observation intact. A contract missing from the annual register has unknown status outside that report.
