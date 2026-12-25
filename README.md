@@ -241,3 +241,13 @@ python bell.py --db /private/tender.sqlite --public-case gw --reference my-tende
 ```
 
 The first successful check records a baseline. Repeat it to compare the award, supplier digest, dates and contract details. A failed read leaves the last observation intact. A contract missing from the annual register has unknown status outside that report.
+
+### South Sudan · PPDAA contract awards
+
+Configure the canonical contract URL and bid number under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ss/README.md#local-check). Use a separate database per contract.
+
+```sh
+python bell.py --db /private/contract.sqlite --public-case ss --reference my-contract --organization office --environment prod --output /private/contract.json
+```
+
+The first successful read records a baseline. Repeat the command to track changes to the status, provider, amount, currency, award date and signing date. A failed identity check or incomplete page leaves the previous observation intact. Start Core with `--bell-feed /private/contract.json` after the first export. Request `/api/bell-archive?country=ss&reference=my-contract` to see the old and new values for each changed field.
