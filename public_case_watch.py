@@ -519,7 +519,32 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
-PUBLIC_SOURCES = {"ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+NI_SOURCE = "Nicaragua · La Gaceta"
+NI_URL = "https://www.lagaceta.gob.ni/Consultas"
+NI_STATES = {"Publicado": "Notice published (Publicado)"}
+
+
+def ni_observation(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid La Gaceta observation.")
+    stage, issue, day, errata = value.split(".")
+    if (stage not in NI_STATES or not re.fullmatch(r"[1-9][0-9]{0,7}", issue)
+            or date.fromisoformat(day).isoformat() != day
+            or not re.fullmatch(r"-|[1-9][0-9]{0,7}(?:/[0-9]{4}-[0-9]{2}-[0-9]{2})?", errata)):
+        raise ValueError("Invalid La Gaceta observation.")
+    if "/" in errata:
+        date.fromisoformat(errata.split("/")[1])
+    return {"status": NI_STATES[stage], "issue": issue, "publication_date": day, "errata": errata}
+
+
+def ni_event(value):
+    sequence, publication = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid La Gaceta observation number.")
+    return {"sequence": int(sequence), **ni_observation(publication)}
+
+
+PUBLIC_SOURCES = {"ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -535,6 +560,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "ni": tuple(NI_STATES.values()),
     "lb": tuple(LB_STATES.values()),
     "sl": (SL_SIGNED,),
     "ad": tuple(AD_STATES.values()),
