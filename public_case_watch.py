@@ -519,6 +519,50 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+BA_STATES = {"award": "Award notice published", "termination": "Termination notice published",
+             "contract": "Lot contract recorded"}
+BA_SOURCE = "Bosnia and Herzegovina · Public Procurement Agency"
+BA_URL = "https://open.ejn.gov.ba/docs/index.html"
+
+
+def ba_timestamp(value):
+    match = re.fullmatch(r"([0-9]{8}T[0-9]{6})([0-9]{7})Z", value)
+    if not match:
+        raise ValueError("Invalid e-Nabavke timestamp.")
+    stamp = datetime.strptime(match[1], "%Y%m%dT%H%M%S")
+    return stamp.isoformat() + "." + match[2] + "Z"
+
+
+def ba_observation(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid e-Nabavke observation.")
+    kind, record, stamp, updated, *details = value.split(".")
+    if kind not in BA_STATES or not re.fullmatch(r"[1-9][0-9]{0,9}", record):
+        raise ValueError("Invalid e-Nabavke record.")
+    result = {"status": BA_STATES[kind], "record_id": record, "last_updated": ba_timestamp(updated)}
+    if kind == "contract":
+        authority, supplier, amount = details
+        if (any(not re.fullmatch(r"[1-9][0-9]{0,9}", item) for item in (authority, supplier))
+                or not re.fullmatch(r"(?:0|[1-9][0-9]{0,19})(?:_[0-9]{0,17}[1-9])?", amount)):
+            raise ValueError("Invalid e-Nabavke contract.")
+        result.update(contract_date=ba_timestamp(stamp), contracting_authority_id=authority,
+                      supplier_group_id=supplier, value=amount.replace("_", "."))
+    else:
+        number, procedure = details
+        if (not re.fullmatch(r"[0-9]{1,10}(?:-[0-9]{1,10}){2,7}/[0-9]{2,4}", number)
+                or not re.fullmatch(r"[1-9][0-9]{0,9}", procedure)):
+            raise ValueError("Invalid e-Nabavke notice.")
+        result.update(announced=ba_timestamp(stamp), number=number, procedure_id=procedure)
+    return result
+
+
+def ba_event(value):
+    sequence, record = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid e-Nabavke observation number.")
+    return {"sequence": int(sequence), **ba_observation(record)}
+
+
 GW_SOURCE = "Guinea-Bissau · DGCP"
 GW_URL = "https://dgcp.mef.gw/concursos/concursos-lancados"
 GW_STATES = {"award": "Award listed in DGCP register", "contract": "Contract listed in DGCP register"}
@@ -580,7 +624,7 @@ def ni_event(value):
     return {"sequence": int(sequence), **ni_observation(publication)}
 
 
-PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -596,6 +640,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "ba": tuple(BA_STATES.values()),
     "gw": tuple(GW_STATES.values()),
     "ni": tuple(NI_STATES.values()),
     "lb": tuple(LB_STATES.values()),
