@@ -232,6 +232,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Mozambique · INTIC cloud providers
+
+Configure the provider's complete legal name under a private alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mz/INTIC_CLOUD.md). Use one archive per provider.
+
+```sh
+python bell.py --db /private/cloud.sqlite --public-case mz --reference my-provider --organization office --environment prod --output /private/cloud.json
+```
+
+Bell saves the first successful read and compares every category and location pair with the last observation. A change or a return to an earlier set creates a new entry. A new edition with the same rows adds nothing. The September 2026 register has no location column. A failed read leaves the last observation intact.
+
 ### Guinea-Bissau · DGCP procurement
 
 Configure a process alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gw/README.md#dgcp-procurement-registers). Each check reads both 2025 PDFs. Keep one archive per process.
