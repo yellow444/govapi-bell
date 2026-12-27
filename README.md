@@ -232,6 +232,17 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Bosnia and Herzegovina · e-Nabavke procurement
+
+Configure a fixed record ID in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ba/README.md). Use a bare ID for an award notice, `termination:37310` for a termination notice or `contract:1039716` for a lot contract. Keep a separate archive per alias.
+
+```sh
+python bell.py --public-case ba --reference my-termination --organization office --environment prod --db /private/termination.sqlite --output /private/termination.json
+```
+
+The first read records a baseline. Repeat the command to compare the record fields and the full update timestamp. A return to an earlier value creates a new observation. An unsuccessful read leaves the existing archive intact.
+
+
 ### San Marino · UPTE
 
 Configure the meeting date and resolution number in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sm/README.md). Use one archive per resolution.
