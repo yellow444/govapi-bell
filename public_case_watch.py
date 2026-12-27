@@ -1,6 +1,8 @@
 """Vocabulary shared by the local public-register reader and Bell's archive format."""
 
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import date, datetime
+import json
 import re
 
 
@@ -519,6 +521,47 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+MZ_SOURCE = "Instituto Nacional de Tecnologias de Informação e Comunicação (INTIC)"
+MZ_URL = "https://intic.gov.mz/registo-e-licenciamento/"
+MZ_STATE = "Listed as a licensed cloud service provider in the INTIC register"
+
+
+def mz_snapshot(edition, rows):
+    if not isinstance(edition, str) or not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", edition):
+        raise ValueError("Invalid INTIC edition.")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Expected INTIC provider rows.")
+    locations = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"category", "location"}:
+            raise ValueError("Invalid INTIC row.")
+        location = row["location"]
+        fields = [row["category"]]
+        if location is not None or len(rows) != 1:
+            fields.append(location)
+        for field in fields:
+            if not isinstance(field, str) or not field or not field.isprintable() or field != " ".join(field.split()):
+                raise ValueError("Invalid INTIC category or location.")
+        locations.append(location or "")
+    if locations != sorted(set(locations)):
+        raise ValueError("INTIC locations must be unique and ordered.")
+    raw = json.dumps([edition, rows], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    if len(raw) > 32768:
+        raise ValueError("INTIC observation too large.")
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def mz_event(value):
+    sequence, _, payload = value.partition(".")
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,43691}", payload):
+        raise ValueError("Invalid INTIC event.")
+    raw = urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+    data = json.loads(raw.decode())
+    if not isinstance(data, list) or len(data) != 2 or mz_snapshot(*data) != payload:
+        raise ValueError("Invalid INTIC snapshot.")
+    return {"sequence": int(sequence), "status": MZ_STATE, "register_edition": data[0], "licence_rows": data[1]}
+
+
 GW_SOURCE = "Guinea-Bissau · DGCP"
 GW_URL = "https://dgcp.mef.gw/concursos/concursos-lancados"
 GW_STATES = {"award": "Award listed in DGCP register", "contract": "Contract listed in DGCP register"}
@@ -584,6 +627,9 @@ PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (K
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
+
+
 def public_attribution(country, environment, items=()):
     if country == "ir" and items and all(item["id"].split(":")[-1].startswith("invoice-lifecycle-") for item in items):
         return {"source": IR_LIFECYCLE_SOURCE, "source_url": IR_LIFECYCLE_URL}
@@ -596,6 +642,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),
     "ni": tuple(NI_STATES.values()),
     "lb": tuple(LB_STATES.values()),
