@@ -521,6 +521,22 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+HK_SOURCE = "DATA.GOV.HK · Planning Applications Considered by the Town Planning Board · © Town Planning Board, Hong Kong SAR Government"
+HK_DECISIONS = (
+    "Agreed", "Approved", "Approved/Agreed", "Approved on a temporary basis", "Approved with condition(s)",
+    "Approved with condition(s) on a temporary basis", "Deferred", "Not agreed", "Not to consider",
+    "Partially agreed", "Partially approved", "Partially approved/Partially agreed", "Rejected", "Rejected/Not agreed",
+)
+
+
+def hk_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+    if not match or match[2] not in PUBLIC_STATES["hk"]:
+        raise ValueError("Invalid TPB decision observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES["hk"][match[2]],
+            "decision_date": date.fromisoformat(match[3]).isoformat()}
+
+
 BE_STATES = ("Instruction", "Octroyé", "Refusé", "Recours")
 
 
@@ -638,6 +654,7 @@ PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (K
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["hk"] = (HK_SOURCE, "https://data.gov.hk/en-data/dataset/tpd-tpb1-planning-applications-considered-by-the-tpb")
 PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
 PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
@@ -654,6 +671,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "hk": HK_DECISIONS,
     "be": BE_STATES,
     "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),

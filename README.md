@@ -232,6 +232,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Hong Kong · Town Planning Board
+
+Configure the quarter, section and application under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/hk/README.md). Use one archive per selection.
+
+```sh
+python bell.py --db /private/planning.sqlite --public-case hk --reference my-planning-case --organization office --environment prod --output /private/planning.json
+```
+
+Bell records the first read and changes to the latest published decision or date within the selected report. Repeating the same result adds nothing. Use a separate archive for a later quarter or a review. Preserve the DATA.GOV.HK and Town Planning Board credit in the feed.
+
 ### Belgium · Brussels OpenPermits
 
 Configure a public regional PU reference under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/be/README.md). Use one archive per permit.
