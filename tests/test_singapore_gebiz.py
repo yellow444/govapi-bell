@@ -1,0 +1,44 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from bell import ingest, read_archive
+from public_case_watch import GEBIZ_STATE, gebiz_event, gebiz_snapshot
+
+
+class GeBIZTests(TestCase):
+    def test_observations_and_invoice_isolation(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            item = {"subject": "tender · " + GEBIZ_STATE, "received_at": "2026-03-30T00:00:00+00:00"}
+            snapshot = {"schema": 1, "country": "sg", "environment": "prod", "organization": "office",
+                        "case_binding": ("tender", "a" * 64), "items": [item]}
+            first = ["Awarded by Items", "30/3/2026"]
+            second = ["Pending", None]
+            rows = [first, second]
+            for values, expected in ((rows, 1), (rows[::-1], 0), (rows + [first], 1),
+                                     ([first, ["Pending", "1/4/2026"], first], 1),
+                                     ([first, ["Awarded", "1/4/2026"], first], 1), (rows, 1)):
+                item["id"] = "gebiz:tender:1." + gebiz_snapshot(values)
+                self.assertEqual(ingest(db, snapshot)[0], expected)
+            feed = read_archive(db, 10)
+            self.assertEqual(feed["case_binding"], ["tender", "a" * 64])
+            self.assertIn("GeBIZ", feed["source"])
+            events = [gebiz_event(row["id"].split(":")[-1]) for row in feed["items"]]
+            self.assertEqual(sorted(e["sequence"] for e in events), [1, 2, 3, 4, 5])
+            self.assertEqual(sum(e["record_count"] for e in events), 13)
+            invoice = {**snapshot, "items": [{**item, "id": "receipt:invoice:invoice-received",
+                                              "subject": "invoice · Invoice received for validation"}]}
+            del invoice["case_binding"]
+            with self.assertRaises(ValueError):
+                ingest(db, invoice)
+            invoice_db = Path(directory) / "invoice.sqlite"
+            ingest(invoice_db, invoice)
+            self.assertNotIn("source", read_archive(invoice_db, 10))
+            with self.assertRaises(ValueError):
+                ingest(invoice_db, snapshot)
+
+    def test_invalid_results(self):
+        for rows in ([], [["A", None]] * 101, [[True, None]], [["A", ""]]):
+            with self.assertRaises(ValueError):
+                gebiz_snapshot(rows)

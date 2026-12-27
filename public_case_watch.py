@@ -646,6 +646,37 @@ def mz_event(value):
     return {"sequence": int(sequence), "status": MZ_STATE, "register_edition": data[0], "licence_rows": data[1]}
 
 
+GEBIZ_STATE = "GeBIZ tender result observed"
+GEBIZ_SOURCE = "Ministry of Finance · Government Procurement via GeBIZ"
+GEBIZ_URL = "https://data.gov.sg/datasets/d_acde1106003906a75c3fa052592f2fcb/view"
+
+
+def gebiz_snapshot(rows):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise ValueError("Expected complete GeBIZ results.")
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValueError("Invalid GeBIZ result pair.")
+        for field in row:
+            if field is not None and (not isinstance(field, str) or not field or
+                                      len(field) > 500 or not field.isprintable()):
+                raise ValueError("Invalid GeBIZ result field.")
+    ordered = sorted(rows, key=lambda row: (row[0] or "", row[1] or ""))
+    raw = json.dumps(ordered, ensure_ascii=False, separators=(",", ":")).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def gebiz_event(value):
+    sequence, _, payload = value.partition(".")
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,535000}", payload):
+        raise ValueError("Invalid GeBIZ event.")
+    rows = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode())
+    if gebiz_snapshot(rows) != payload:
+        raise ValueError("Invalid GeBIZ snapshot.")
+    return {"sequence": int(sequence), "status": GEBIZ_STATE, "record_count": len(rows),
+            "results": [{"tender_detail_status": label, "award_date": date} for label, date in rows]}
+
+
 GW_SOURCE = "Guinea-Bissau · DGCP"
 GW_URL = "https://dgcp.mef.gw/concursos/concursos-lancados"
 GW_STATES = {"award": "Award listed in DGCP register", "contract": "Contract listed in DGCP register"}
@@ -720,6 +751,9 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 
 def public_attribution(country, environment, items=()):
+    if country == "sg" and environment == "prod" and items and all(item["id"].startswith("gebiz:") for item in items):
+        return {"source": GEBIZ_SOURCE, "source_url": GEBIZ_URL,
+                "licence_url": "https://developers.data.gov.sg/open-data-licence"}
     if country == "ir" and items and all(item["id"].split(":")[-1].startswith("invoice-lifecycle-") for item in items):
         return {"source": IR_LIFECYCLE_SOURCE, "source_url": IR_LIFECYCLE_URL}
     if country == "by" and len(items) == 1 and items[0]["id"].startswith("spt-import:"):
@@ -732,6 +766,7 @@ def public_attribution(country, environment, items=()):
 
 PUBLIC_LABELS = {
     "ba": tuple(BA_STATES.values()),
+    "sg": (GEBIZ_STATE,),
     "sm": ("State Congress resolution listed in land-acquisition register",),
     "jm": ("Contract award notice published",),
     "hk": HK_DECISIONS,
