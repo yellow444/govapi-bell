@@ -529,11 +529,18 @@ HK_DECISIONS = (
 )
 
 
+DATED_SOURCES = {"hk": "tpb", "jm": "gojep"}
+
+
 def hk_event(value):
+    return dated_event("hk", value)
+
+
+def dated_event(country, value):
     match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
-    if not match or match[2] not in PUBLIC_STATES["hk"]:
-        raise ValueError("Invalid TPB decision observation.")
-    return {"sequence": int(match[1]), "status": PUBLIC_STATES["hk"][match[2]],
+    if not match or match[2] not in PUBLIC_STATES[country]:
+        raise ValueError("Invalid dated public observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]],
             "decision_date": date.fromisoformat(match[3]).isoformat()}
 
 
@@ -654,6 +661,7 @@ PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (K
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
 PUBLIC_SOURCES["hk"] = (HK_SOURCE, "https://data.gov.hk/en-data/dataset/tpd-tpb1-planning-applications-considered-by-the-tpb")
 PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
 PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
@@ -671,6 +679,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "jm": ("Contract award notice published",),
     "hk": HK_DECISIONS,
     "be": BE_STATES,
     "mz": (MZ_STATE,),
