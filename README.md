@@ -232,6 +232,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Belgium · Brussels OpenPermits
+
+Configure a public regional PU reference under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/be/README.md). Use one archive per permit.
+
+```sh
+python bell.py --db /private/permit.sqlite --public-case be --reference my-permit --organization office --environment prod --output /private/permit.json
+```
+
+Bell records the first read and changes to the French status or published decision notification date. A missing date is tracked separately from the local observation time. Repeated reads of the same pair add nothing.
+
 ### Mozambique · INTIC cloud providers
 
 Configure the provider's complete legal name under a private alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mz/INTIC_CLOUD.md). Use one archive per provider.

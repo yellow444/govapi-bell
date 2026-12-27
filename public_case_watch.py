@@ -521,6 +521,17 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+BE_STATES = ("Instruction", "Octroyé", "Refusé", "Recours")
+
+
+def be_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2}|none)", value)
+    if not match or match[2] not in PUBLIC_STATES["be"]:
+        raise ValueError("Invalid Brussels permit observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES["be"][match[2]],
+            "notification_date": None if match[3] == "none" else date.fromisoformat(match[3]).isoformat()}
+
+
 MZ_SOURCE = "Instituto Nacional de Tecnologias de Informação e Comunicação (INTIC)"
 MZ_URL = "https://intic.gov.mz/registo-e-licenciamento/"
 MZ_STATE = "Listed as a licensed cloud service provider in the INTIC register"
@@ -627,6 +638,7 @@ PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (K
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
 PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 
@@ -642,6 +654,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "be": BE_STATES,
     "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),
     "ni": tuple(NI_STATES.values()),
