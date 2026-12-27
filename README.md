@@ -242,6 +242,57 @@ python bell.py --public-case ba --reference my-termination --organization office
 
 The first read records a baseline. Repeat the command to compare the record fields and the full update timestamp. A return to an earlier value creates a new observation. An unsuccessful read leaves the existing archive intact.
 
+
+### San Marino · UPTE
+
+Configure the meeting date and resolution number in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sm/README.md). Use one archive per resolution.
+
+```sh
+python bell.py --db /private/resolution.sqlite --public-case sm --reference my-resolution --organization office --environment prod --output /private/resolution.json
+```
+
+Bell records the first publication date and PDF digest, then changes to either value. A replacement at the same URL is detected by its SHA-256 digest. The archive stores the observation and local alias. Failed reads leave the previous observation intact.
+
+### Jamaica · GoJEP
+
+Configure a procurement number or a PDF ID and tender reference in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/jm/README.md). Use one archive per reference.
+
+```sh
+python bell.py --db /private/award.sqlite --public-case jm --reference my-award --organization office --environment prod --output /private/award.json
+```
+
+Bell records the first published contract award date and each change from the last observation, including a return to a previous date. A failed lookup leaves the archive intact. The date describes the award in the GoJEP notice.
+
+### Hong Kong · Town Planning Board
+
+Configure the quarter, section and application under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/hk/README.md). Use one archive per selection.
+
+```sh
+python bell.py --db /private/planning.sqlite --public-case hk --reference my-planning-case --organization office --environment prod --output /private/planning.json
+```
+
+Bell records the first read and changes to the latest published decision or date within the selected report. Repeating the same result adds nothing. Use a separate archive for a later quarter or a review. Preserve the DATA.GOV.HK and Town Planning Board credit in the feed.
+
+### Belgium · Brussels OpenPermits
+
+Configure a public regional PU reference under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/be/README.md). Use one archive per permit.
+
+```sh
+python bell.py --db /private/permit.sqlite --public-case be --reference my-permit --organization office --environment prod --output /private/permit.json
+```
+
+Bell records the first read and changes to the French status or published decision notification date. A missing date is tracked separately from the local observation time. Repeated reads of the same pair add nothing.
+
+### Mozambique · INTIC cloud providers
+
+Configure the provider's complete legal name under a private alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/mz/INTIC_CLOUD.md). Use one archive per provider.
+
+```sh
+python bell.py --db /private/cloud.sqlite --public-case mz --reference my-provider --organization office --environment prod --output /private/cloud.json
+```
+
+Bell saves the first successful read and compares every category and location pair with the last observation. A change or a return to an earlier set creates a new entry. A new edition with the same rows adds nothing. The September 2026 register has no location column. A failed read leaves the last observation intact.
+
 ### Guinea-Bissau · DGCP procurement
 
 Configure a process alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gw/README.md#dgcp-procurement-registers). Each check reads both 2025 PDFs. Keep one archive per process.

@@ -1,6 +1,8 @@
 """Vocabulary shared by the local public-register reader and Bell's archive format."""
 
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import date, datetime
+import json
 import re
 
 
@@ -563,6 +565,87 @@ def ba_event(value):
     return {"sequence": int(sequence), **ba_observation(record)}
 
 
+HK_SOURCE = "DATA.GOV.HK · Planning Applications Considered by the Town Planning Board · © Town Planning Board, Hong Kong SAR Government"
+HK_DECISIONS = (
+    "Agreed", "Approved", "Approved/Agreed", "Approved on a temporary basis", "Approved with condition(s)",
+    "Approved with condition(s) on a temporary basis", "Deferred", "Not agreed", "Not to consider",
+    "Partially agreed", "Partially approved", "Partially approved/Partially agreed", "Rejected", "Rejected/Not agreed",
+)
+
+
+DATED_SOURCES = {"sm": "upte", "hk": "tpb", "jm": "gojep"}
+
+
+def hk_event(value):
+    return dated_event("hk", value)
+
+
+def dated_event(country, value):
+    if country == "sm":
+        match = re.fullmatch(r"([1-9][0-9]{0,8})\.([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9a-f]{64})", value)
+        if not match:
+            raise ValueError("Invalid UPTE resolution observation.")
+        return {"sequence": int(match[1]), "status": PUBLIC_LABELS["sm"][0],
+                "publication_date": date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+    if not match or match[2] not in PUBLIC_STATES[country]:
+        raise ValueError("Invalid dated public observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]],
+            "decision_date": date.fromisoformat(match[3]).isoformat()}
+
+
+BE_STATES = ("Instruction", "Octroyé", "Refusé", "Recours")
+
+
+def be_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2}|none)", value)
+    if not match or match[2] not in PUBLIC_STATES["be"]:
+        raise ValueError("Invalid Brussels permit observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES["be"][match[2]],
+            "notification_date": None if match[3] == "none" else date.fromisoformat(match[3]).isoformat()}
+
+
+MZ_SOURCE = "Instituto Nacional de Tecnologias de Informação e Comunicação (INTIC)"
+MZ_URL = "https://intic.gov.mz/registo-e-licenciamento/"
+MZ_STATE = "Listed as a licensed cloud service provider in the INTIC register"
+
+
+def mz_snapshot(edition, rows):
+    if not isinstance(edition, str) or not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", edition):
+        raise ValueError("Invalid INTIC edition.")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Expected INTIC provider rows.")
+    locations = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"category", "location"}:
+            raise ValueError("Invalid INTIC row.")
+        location = row["location"]
+        fields = [row["category"]]
+        if location is not None or len(rows) != 1:
+            fields.append(location)
+        for field in fields:
+            if not isinstance(field, str) or not field or not field.isprintable() or field != " ".join(field.split()):
+                raise ValueError("Invalid INTIC category or location.")
+        locations.append(location or "")
+    if locations != sorted(set(locations)):
+        raise ValueError("INTIC locations must be unique and ordered.")
+    raw = json.dumps([edition, rows], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    if len(raw) > 32768:
+        raise ValueError("INTIC observation too large.")
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def mz_event(value):
+    sequence, _, payload = value.partition(".")
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,43691}", payload):
+        raise ValueError("Invalid INTIC event.")
+    raw = urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+    data = json.loads(raw.decode())
+    if not isinstance(data, list) or len(data) != 2 or mz_snapshot(*data) != payload:
+        raise ValueError("Invalid INTIC snapshot.")
+    return {"sequence": int(sequence), "status": MZ_STATE, "register_edition": data[0], "licence_rows": data[1]}
+
+
 GW_SOURCE = "Guinea-Bissau · DGCP"
 GW_URL = "https://dgcp.mef.gw/concursos/concursos-lancados"
 GW_STATES = {"award": "Award listed in DGCP register", "contract": "Contract listed in DGCP register"}
@@ -628,6 +711,14 @@ PUBLIC_SOURCES = {"ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (N
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["sm"] = ("UPTE · Espropri", "https://www.gov.sm/pub2/GovSM/Dipartimenti/Dipartimento-Territorio-e-Ambiente/"
+                        "Ufficio-Pianificazione-Territoriale-e-per-l-Edilizia/Espropri.html")
+PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
+PUBLIC_SOURCES["hk"] = (HK_SOURCE, "https://data.gov.hk/en-data/dataset/tpd-tpb1-planning-applications-considered-by-the-tpb")
+PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
+PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
+
+
 def public_attribution(country, environment, items=()):
     if country == "ir" and items and all(item["id"].split(":")[-1].startswith("invoice-lifecycle-") for item in items):
         return {"source": IR_LIFECYCLE_SOURCE, "source_url": IR_LIFECYCLE_URL}
@@ -641,6 +732,11 @@ def public_attribution(country, environment, items=()):
 
 PUBLIC_LABELS = {
     "ba": tuple(BA_STATES.values()),
+    "sm": ("State Congress resolution listed in land-acquisition register",),
+    "jm": ("Contract award notice published",),
+    "hk": HK_DECISIONS,
+    "be": BE_STATES,
+    "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),
     "ni": tuple(NI_STATES.values()),
     "lb": tuple(LB_STATES.values()),
