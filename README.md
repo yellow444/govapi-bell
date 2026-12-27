@@ -232,6 +232,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### San Marino · UPTE
+
+Configure the meeting date and resolution number in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sm/README.md). Use one archive per resolution.
+
+```sh
+python bell.py --db /private/resolution.sqlite --public-case sm --reference my-resolution --organization office --environment prod --output /private/resolution.json
+```
+
+Bell records the first publication date and PDF digest, then changes to either value. A replacement at the same URL is detected by its SHA-256 digest. The archive stores the observation and local alias. Failed reads leave the previous observation intact.
+
 ### Jamaica · GoJEP
 
 Configure a procurement number or a PDF ID and tender reference in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/jm/README.md). Use one archive per reference.

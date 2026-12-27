@@ -529,7 +529,7 @@ HK_DECISIONS = (
 )
 
 
-DATED_SOURCES = {"hk": "tpb", "jm": "gojep"}
+DATED_SOURCES = {"sm": "upte", "hk": "tpb", "jm": "gojep"}
 
 
 def hk_event(value):
@@ -537,6 +537,12 @@ def hk_event(value):
 
 
 def dated_event(country, value):
+    if country == "sm":
+        match = re.fullmatch(r"([1-9][0-9]{0,8})\.([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9a-f]{64})", value)
+        if not match:
+            raise ValueError("Invalid UPTE resolution observation.")
+        return {"sequence": int(match[1]), "status": PUBLIC_LABELS["sm"][0],
+                "publication_date": date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
     match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
     if not match or match[2] not in PUBLIC_STATES[country]:
         raise ValueError("Invalid dated public observation.")
@@ -661,6 +667,8 @@ PUBLIC_SOURCES = {"gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (K
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["sm"] = ("UPTE · Espropri", "https://www.gov.sm/pub2/GovSM/Dipartimenti/Dipartimento-Territorio-e-Ambiente/"
+                        "Ufficio-Pianificazione-Territoriale-e-per-l-Edilizia/Espropri.html")
 PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
 PUBLIC_SOURCES["hk"] = (HK_SOURCE, "https://data.gov.hk/en-data/dataset/tpd-tpb1-planning-applications-considered-by-the-tpb")
 PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
@@ -679,6 +687,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "sm": ("State Congress resolution listed in land-acquisition register",),
     "jm": ("Contract award notice published",),
     "hk": HK_DECISIONS,
     "be": BE_STATES,
