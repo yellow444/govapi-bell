@@ -18,7 +18,7 @@ import vies_observations as vies
 
 from public_case_watch import AZ_STATES, az_observation, sc_observation
 from public_case_watch import mh_report_key, MH_ACTIVE, BY_SPT_ACK, BY_SPT_ENVIRONMENTS, by_receipt_time, by_registration, bf_observation, GD_STATES, gd_observation, sn_observation, sz_publication, tl_publication, UZ_REISSUE, uz_observation
-from public_case_watch import SL_SIGNED, sl_signed_on, lc_observation, WIPO_CASES, wipo_observation
+from public_case_watch import DATED_SOURCES, SL_SIGNED, sl_signed_on, lc_observation, WIPO_CASES, wipo_observation
 from public_case_watch import LIBERIA_AWARD, liberia_observation_key
 from public_case_watch import LI_TRUST, li_trust_observation, KG_AWARD, kg_award_dates, BS_STATES, bs_observation, VC_INSURANCE, vc_period, KOSOVO_AWARD, LAOREG_LISTED, laoreg_dates, BANGLADESH_AWARD, bppa_dates, public_attribution
 from korean_document_events import document_snapshot
@@ -36,7 +36,7 @@ CBMS_BILL_OUTCOMES = {
     "bill-report-succeeded": "Bill reporting succeeded",
     "bill-number-already-exists": "Bill number already exists",
 }
-PUBLIC_COUNTRIES = ("sl", *WIPO_CASES, "hk", "be", "mz", "gw", "ni", "lb", "ad", "et", "us", "by", "bf", "gd", "sn", "gm", "kh", "tl", "sc", "mh", "sz", "az", "lc", "kw", "uz", "li", "lr", "kg", "bs", "vc", "xk", "to", "pg", "sb", "la", "ae", "au", "bb", "bd", "bh", "bt", "ki", "bw", "ch", "cn", "dk", "ee", "fi", "gh", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "ma", "mk", "mn", "mo", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
+PUBLIC_COUNTRIES = ("sl", *WIPO_CASES, "jm", "hk", "be", "mz", "gw", "ni", "lb", "ad", "et", "us", "by", "bf", "gd", "sn", "gm", "kh", "tl", "sc", "mh", "sz", "az", "lc", "kw", "uz", "li", "lr", "kg", "bs", "vc", "xk", "to", "pg", "sb", "la", "ae", "au", "bb", "bd", "bh", "bt", "ki", "bw", "ch", "cn", "dk", "ee", "fi", "gh", "gy", "hn", "hr", "id", "il", "in", "ke", "lk", "lv", "ma", "mk", "mn", "mo", "mv", "na", "ng", "nz", "ph", "tr", "tt", "tw", "tz", "ug", "vn")
 PL_BUYER_STATE = "Invoice XML retrieved as buyer in KSeF TEST"
 PL_BUYER_SOURCE = "Ministry of Finance · KSeF TEST buyer access"
 TN_STATE = "Matched invoice and TTN reference in retained SFTP response"
@@ -92,7 +92,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if country != "gb" or environment != "test" or not re.fullmatch(r"vat-[0-9a-f]{20}", reference):
             raise ValueError("Select the UK sandbox VAT operation alias from Core.")
         path = "/api/hmrc-vat-test/return/" + reference
-    connection = HTTPConnection("127.0.0.1", port, timeout={"mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
+    connection = HTTPConnection("127.0.0.1", port, timeout={"jm": 80, "mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -436,14 +436,14 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 or not isinstance(code, str) or code not in PUBLIC_STATES[country]
                 or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
             raise ValueError("Core returned an unrecognized public observation.")
-        if country == "hk":
-            from public_case_watch import hk_event
+        if country in DATED_SOURCES:
+            from public_case_watch import dated_event
 
             value = f"1.{code}.{status.get('decision_date')}"
-            hk_event(value)
+            dated_event(country, value)
             return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
                     "case_binding": (reference, binding),
-                    "items": [{"id": f"tpb:{reference}:{value}",
+                    "items": [{"id": f"{DATED_SOURCES[country]}:{reference}:{value}",
                                "subject": f"{reference} · {PUBLIC_STATES[country][code]}",
                                "received_at": datetime.now(timezone.utc).isoformat()}]}
         if country == "be":
@@ -803,7 +803,7 @@ def read_snapshot(path):
             raise ValueError("Read the SIAT batch using --provider-events bo.")
         if country == "hu":
             raise ValueError("Read NAV processing observations with --provider-events hu.")
-        if country in ("la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES):
+        if country in ("la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "jm", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES):
             raise ValueError(f"Read the selected public record using --public-case {country}.")
         if country == "kr":
             raise ValueError("Read a KIPRISPlus document with --provider-events kr.")
@@ -856,7 +856,7 @@ def single_case_binding(connection, country):
             or not isinstance(rows[0][1], str)
             or not re.fullmatch(r"[0-9a-f]{64}", rows[0][1])):
         raise ValueError("The Bell database has no unique case binding for this provider.")
-    return list(rows[0]) if country in ("pl", "ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn", "ne", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) else rows[0][1]
+    return list(rows[0]) if country in ("pl", "ws", "vu", "bd", "bg", "bh", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn", "ne", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "jm", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) else rows[0][1]
 
 
 def iran_environment_source(environment, source):
@@ -921,7 +921,7 @@ def ingest(db, snapshot):
         pl_buyer = scope[0] == "pl" and "case_binding" in snapshot
         if scope[0] == "pl" and not new_context and pl_buyer != has_buyer_binding(connection):
             raise ValueError("Use separate archives for KSeF sender receipts and buyer observations.")
-        single_case = pl_buyer or scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope[2] == "test"
+        single_case = pl_buyer or scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "jm", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope[2] == "test"
         if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[2] == "prod") or single_case:
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
@@ -964,20 +964,20 @@ def ingest(db, snapshot):
                 known = connection.execute("SELECT subject FROM messages WHERE id = ?", (key,)).fetchone()
                 if known and known[0] != subject:
                     raise ValueError("An existing event has conflicting provider evidence.")
-        if scope[0] == "hk":
-            from public_case_watch import hk_event
+        if scope[0] in DATED_SOURCES:
+            from public_case_watch import dated_event
 
             if scope[2] != "prod" or len(items) != 1:
                 raise ValueError("Expected one TPB decision.")
             key, subject, observed = items[0]
             prefix, event = key.rsplit(":", 1)
-            saved = hk_event(event)
-            if (prefix != f"tpb:{alias}" or saved["sequence"] != 1
+            saved = dated_event(scope[0], event)
+            if (prefix != f"{DATED_SOURCES[scope[0]]}:{alias}" or saved["sequence"] != 1
                     or subject != f"{alias} · {saved['status']}"):
                 raise ValueError("Invalid TPB snapshot.")
             previous = connection.execute("SELECT id FROM messages ORDER BY rowid DESC LIMIT 1").fetchone()
             if previous:
-                last = hk_event(previous[0].rsplit(":", 1)[1])
+                last = dated_event(scope[0], previous[0].rsplit(":", 1)[1])
                 if (saved["status"], saved["decision_date"]) == (last["status"], last["decision_date"]):
                     items = []
                 else:
@@ -1139,7 +1139,7 @@ def read_archive(db, limit):
         if vies.has_archive(connection):
             return {**feed, "service": "vies", "case_binding": vies.read_binding(connection)}
         pl_buyer = scope["country"] == "pl" and has_buyer_binding(connection)
-        if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
+        if pl_buyer or scope["country"] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "jm", "hk", "be", "mz", "gw", "ni", "lb", "sl", *WIPO_CASES) or scope["country"] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope["environment"] == "test":
             feed["case_binding"] = single_case_binding(connection, scope["country"])
         feed.update(public_attribution(scope["country"], scope["environment"], rows))
         if scope["country"] == "ir":

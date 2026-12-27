@@ -232,6 +232,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Jamaica · GoJEP
+
+Configure a procurement number or a PDF ID and tender reference in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/jm/README.md). Use one archive per reference.
+
+```sh
+python bell.py --db /private/award.sqlite --public-case jm --reference my-award --organization office --environment prod --output /private/award.json
+```
+
+Bell records the first published contract award date and each change from the last observation, including a return to a previous date. A failed lookup leaves the archive intact. The date describes the award in the GoJEP notice.
+
 ### Hong Kong · Town Planning Board
 
 Configure the quarter, section and application under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/hk/README.md). Use one archive per selection.
