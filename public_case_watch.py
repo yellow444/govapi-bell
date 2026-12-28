@@ -521,6 +521,53 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+CNMP_URL = "https://marchespublics.gouv.dj/attribution"
+CNMP_STATE = "CNMP procurement result"
+
+
+def cnmp_snapshot(number, page, status, lots):
+    if (not re.fullmatch(r"[0-9]{5}", number) or not re.fullmatch(r"cnmp-[a-z0-9]{1,32}", page)
+            or not isinstance(status, str) or not 1 <= len(status) <= 80 or status != " ".join(status.split())
+            or not status.isprintable() or not isinstance(lots, list) or not 1 <= len(lots) <= 64):
+        raise ValueError("Invalid CNMP procurement.")
+    seen = set()
+    for row in lots:
+        if not isinstance(row, dict) or set(row) != {"lot", "supplier", "amount", "currency", "award_date"}:
+            raise ValueError("Invalid CNMP award.")
+        lot, name, amount, stamp = row["lot"], row["supplier"], row["amount"], row["award_date"]
+        if (lot in seen or (lot is None and len(lots) != 1)
+                or (lot is not None and (type(lot) is not int or not 1 <= lot <= 999999))
+                or not isinstance(name, str) or not 1 <= len(name) <= 200 or not name.isprintable()
+                or name != " ".join(name.split()) or type(amount) is not int or not 1 <= amount <= 10**15
+                or row["currency"] != "DJF" or not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp):
+            raise ValueError("Invalid or duplicate CNMP lot.")
+        seen.add(lot)
+    data = [number, page, status, sorted(lots, key=lambda row: row["lot"] or 0)]
+    raw = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def cnmp_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,9})\.([A-Za-z0-9_-]{1,65536})", value)
+    if not match:
+        raise ValueError("Invalid CNMP event.")
+    token = match[2]
+    try:
+        data = json.loads(urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+        if not isinstance(data, list) or len(data) != 4 or cnmp_snapshot(*data) != token:
+            raise ValueError("Noncanonical CNMP snapshot.")
+    except (ValueError, TypeError, RecursionError):
+        raise ValueError("Invalid CNMP snapshot.") from None
+    number, page, status, lots = data
+    return {"sequence": int(match[1]), "status": status, "number": number, "page": page, "lots": lots}
+
+
+def check_cnmp_identity(previous, current):
+    if ((previous["number"], previous["page"]) != (current["number"], current["page"])
+            or [row["lot"] for row in previous["lots"]] != [row["lot"] for row in current["lots"]]):
+        raise ValueError("The CNMP page or lot identities changed. Review the procurement before continuing.")
+
+
 BA_STATES = {"award": "Award notice published", "termination": "Termination notice published",
              "contract": "Lot contract recorded"}
 BA_SOURCE = "Bosnia and Herzegovina · Public Procurement Agency"
@@ -738,7 +785,7 @@ def ni_event(value):
     return {"sequence": int(sequence), **ni_observation(publication)}
 
 
-PUBLIC_SOURCES = {"ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"dj": ("Djibouti · CNMP", CNMP_URL), "ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -766,6 +813,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "dj": (CNMP_STATE,),
     "ba": tuple(BA_STATES.values()),
     "sg": (GEBIZ_STATE,),
     "bn": ("Judgment published",),
