@@ -167,6 +167,51 @@ LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracti
 LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
 
 
+def _liberia_value(value):
+    if (not isinstance(value, dict) or set(value) != {"amount", "currency"}
+            or type(value["amount"]) not in (int, float) or value["amount"] < 0
+            or not isinstance(value["currency"], str) or not re.fullmatch("[A-Z]{3}", value["currency"])):
+        raise ValueError("Invalid PPCC value.")
+
+
+def _liberia_parties(parties):
+    if not isinstance(parties, list):
+        raise ValueError("Invalid PPCC parties.")
+    ids = set()
+    for party in parties:
+        if (not isinstance(party, dict) or set(party) != {"id", "name"}
+                or not isinstance(party["id"], str) or not re.fullmatch(r"[0-9]{1,20}", party["id"])
+                or party["id"] in ids or not isinstance(party["name"], str)
+                or not party["name"].strip() or len(party["name"]) > 512):
+            raise ValueError("Invalid PPCC party.")
+        ids.add(party["id"])
+    return sorted(parties, key=lambda row: row["id"])
+
+
+def _liberia_token(data):
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def liberia_terms_key(terms):
+    if not isinstance(terms, dict) or set(terms) != {"value", "enquiry_period", "number_of_tenderers", "tenderers"}:
+        raise ValueError("Invalid PPCC tender terms.")
+    _liberia_value(terms["value"])
+    period = terms["enquiry_period"]
+    if not isinstance(period, dict) or set(period) != {"startDate", "endDate"}:
+        raise ValueError("Invalid PPCC enquiry period.")
+    liberia_award_times(period["startDate"], period["endDate"])
+    count = terms["number_of_tenderers"]
+    if type(count) is not int or count < 0:
+        raise ValueError("Invalid PPCC tenderer count.")
+    parties = terms["tenderers"]
+    if parties is not None:
+        parties = _liberia_parties(parties)
+        if len(parties) != count:
+            raise ValueError("PPCC tenderer count does not match the list.")
+    return _liberia_token({**terms, "tenderers": parties})
+
+
 def liberia_awards_key(awards):
     """Encode the tracked fields in stable award and supplier order."""
     if not isinstance(awards, list):
@@ -181,43 +226,34 @@ def liberia_awards_key(awards):
         if award["status"] not in ("pending", "active", "cancelled", "unsuccessful"):
             raise ValueError("Invalid PPCC award status.")
         liberia_award_times(award["date"], award["date"])
-        value = award["value"]
-        if (not isinstance(value, dict) or set(value) != {"amount", "currency"}
-                or type(value["amount"]) not in (int, float) or value["amount"] < 0
-                or not isinstance(value["currency"], str) or not re.fullmatch("[A-Z]{3}", value["currency"])):
-            raise ValueError("Invalid PPCC award value.")
+        _liberia_value(award["value"])
         suppliers = award["suppliers"]
-        if not isinstance(suppliers, list) or not suppliers:
+        if not suppliers:
             raise ValueError("Missing PPCC award suppliers.")
-        ids = set()
-        for supplier in suppliers:
-            if (not isinstance(supplier, dict) or set(supplier) != {"id", "name"}
-                    or not isinstance(supplier["id"], str) or not re.fullmatch(r"[0-9]{1,20}", supplier["id"])
-                    or supplier["id"] in ids or not isinstance(supplier["name"], str)
-                    or not supplier["name"].strip() or len(supplier["name"]) > 512):
-                raise ValueError("Invalid PPCC award supplier.")
-            ids.add(supplier["id"])
-        records[key] = {**award, "suppliers": sorted(suppliers, key=lambda row: row["id"])}
-    ordered = [records[key] for key in sorted(records)]
-    raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    return urlsafe_b64encode(raw).decode().rstrip("=")
+        records[key] = {**award, "suppliers": _liberia_parties(suppliers)}
+    return _liberia_token([records[key] for key in sorted(records)])
+
+
+def _liberia_decode(token, encode):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+        raise ValueError("Invalid PPCC token.")
+    data = json.loads(urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode())
+    if encode(data) != token:
+        raise ValueError("Invalid PPCC snapshot.")
+    return data
 
 
 def liberia_tender_observation(value):
     if not isinstance(value, str) or len(value) > 16000:
         raise ValueError("Invalid PPCC tender observation.")
     fields = value.split("|")
-    if len(fields) not in (5, 6):
+    if len(fields) not in (5, 6, 7):
         raise ValueError("Invalid PPCC tender fields.")
     number, status, deadline, amendments, documents = fields[:5]
-    awards = None
-    if len(fields) == 6:
-        token = fields[5]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", token):
-            raise ValueError("Invalid PPCC awards token.")
-        awards = json.loads(urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode())
-        if liberia_awards_key(awards) != token:
-            raise ValueError("Invalid PPCC awards snapshot.")
+    awards = _liberia_decode(fields[5], liberia_awards_key) if len(fields) >= 6 else None
+    terms = dict.fromkeys(("value", "enquiry_period", "number_of_tenderers", "tenderers"))
+    if len(fields) == 7:
+        terms = _liberia_decode(fields[6], liberia_terms_key)
     if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in LIBERIA_TENDER_STATES:
         raise ValueError("Invalid PPCC tender identity or status.")
     end = deadline.replace("_", ":")
@@ -239,7 +275,7 @@ def liberia_tender_observation(value):
     if list(changes) != sorted(changes) or list(files) != sorted(files):
         raise ValueError("Expected ordered PPCC entries.")
     return {"tender_id": number, "status": status, "deadline": end, "amendments": changes,
-            "documents": files, "awards": awards}
+            "documents": files, "awards": awards, **terms}
 
 
 def liberia_tender_event(value):

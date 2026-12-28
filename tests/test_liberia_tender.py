@@ -4,10 +4,39 @@ import tempfile
 import unittest
 
 from bell import ingest
-from public_case_watch import liberia_awards_key, liberia_tender_event
+from public_case_watch import liberia_awards_key, liberia_tender_event, liberia_terms_key
 
 
 class LiberiaTenderTests(unittest.TestCase):
+    def test_tender_terms_history(self):
+        snapshot = {"schema": 1, "country": "lr", "organization": "office", "environment": "prod",
+                    "case_binding": ("bid", hashlib.sha256(b"lr|49327").hexdigest())}
+        legacy = "49327|complete|2026-01-30T14_00_00Z|||" + liberia_awards_key([])
+        terms = {"value": {"amount": 574840, "currency": "USD"}, "number_of_tenderers": 0,
+                 "enquiry_period": {"startDate": "2026-01-19T12:36:35Z", "endDate": "2026-01-29T16:00:00Z"},
+                 "tenderers": None}
+        participants = [{"id": "1", "name": "A"}, {"id": "2", "name": "B"}]
+        joined = {**terms, "number_of_tenderers": 2, "tenderers": participants}
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "watch.sqlite"
+            for row in (None, terms, terms, {**terms, "tenderers": []}, joined,
+                        {**joined, "tenderers": participants[::-1]},
+                        {**joined, "value": {"amount": 574841, "currency": "USD"}},
+                        {**joined, "enquiry_period": {**terms["enquiry_period"], "endDate": "2026-01-30T16:00:00Z"}},
+                        terms):
+                value = legacy if row is None else legacy + "|" + liberia_terms_key(row)
+                snapshot["items"] = [{"id": "ppcc-tender:bid:1." + value, "subject": "bid · complete",
+                                      "received_at": "2026-08-26T00:00:00+00:00"}]
+                _, feed = ingest(db, snapshot)
+            events = [liberia_tender_event(item["id"].split(":")[-1]) for item in feed["items"]]
+            events.sort(key=lambda event: event["sequence"])
+            self.assertEqual([event["number_of_tenderers"] for event in events], [None, 0, 0, 2, 2, 2, 0])
+            self.assertIsNone(events[1]["tenderers"])
+            self.assertEqual(events[2]["tenderers"], [])
+            snapshot["items"][0]["id"] = "ppcc-tender:bid:1." + legacy
+            with self.assertRaises(ValueError):
+                ingest(db, snapshot)
+
     def test_award_history_and_legacy_upgrade(self):
         snapshot = {"schema": 1, "country": "lr", "organization": "office", "environment": "prod",
                     "case_binding": ("bid", hashlib.sha256(b"lr|49327").hexdigest())}
