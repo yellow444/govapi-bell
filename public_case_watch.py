@@ -1,6 +1,8 @@
 """Vocabulary shared by the local public-register reader and Bell's archive format."""
 
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import date, datetime
+import json
 import re
 
 
@@ -546,6 +548,209 @@ def ss_event(value):
     return {"sequence": int(sequence), **ss_observation(details)}
 
 
+CNMP_URL = "https://marchespublics.gouv.dj/attribution"
+CNMP_STATE = "CNMP procurement result"
+
+
+def cnmp_snapshot(number, page, status, lots):
+    if (not re.fullmatch(r"[0-9]{5}", number) or not re.fullmatch(r"cnmp-[a-z0-9]{1,32}", page)
+            or not isinstance(status, str) or not 1 <= len(status) <= 80 or status != " ".join(status.split())
+            or not status.isprintable() or not isinstance(lots, list) or not 1 <= len(lots) <= 64):
+        raise ValueError("Invalid CNMP procurement.")
+    seen = set()
+    for row in lots:
+        if not isinstance(row, dict) or set(row) != {"lot", "supplier", "amount", "currency", "award_date"}:
+            raise ValueError("Invalid CNMP award.")
+        lot, name, amount, stamp = row["lot"], row["supplier"], row["amount"], row["award_date"]
+        if (lot in seen or (lot is None and len(lots) != 1)
+                or (lot is not None and (type(lot) is not int or not 1 <= lot <= 999999))
+                or not isinstance(name, str) or not 1 <= len(name) <= 200 or not name.isprintable()
+                or name != " ".join(name.split()) or type(amount) is not int or not 1 <= amount <= 10**15
+                or row["currency"] != "DJF" or not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp):
+            raise ValueError("Invalid or duplicate CNMP lot.")
+        seen.add(lot)
+    data = [number, page, status, sorted(lots, key=lambda row: row["lot"] or 0)]
+    raw = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def cnmp_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,9})\.([A-Za-z0-9_-]{1,65536})", value)
+    if not match:
+        raise ValueError("Invalid CNMP event.")
+    token = match[2]
+    try:
+        data = json.loads(urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+        if not isinstance(data, list) or len(data) != 4 or cnmp_snapshot(*data) != token:
+            raise ValueError("Noncanonical CNMP snapshot.")
+    except (ValueError, TypeError, RecursionError):
+        raise ValueError("Invalid CNMP snapshot.") from None
+    number, page, status, lots = data
+    return {"sequence": int(match[1]), "status": status, "number": number, "page": page, "lots": lots}
+
+
+def check_cnmp_identity(previous, current):
+    if ((previous["number"], previous["page"]) != (current["number"], current["page"])
+            or [row["lot"] for row in previous["lots"]] != [row["lot"] for row in current["lots"]]):
+        raise ValueError("The CNMP page or lot identities changed. Review the procurement before continuing.")
+
+
+BA_STATES = {"award": "Award notice published", "termination": "Termination notice published",
+             "contract": "Lot contract recorded"}
+BA_SOURCE = "Bosnia and Herzegovina · Public Procurement Agency"
+BA_URL = "https://open.ejn.gov.ba/docs/index.html"
+
+
+def ba_timestamp(value):
+    match = re.fullmatch(r"([0-9]{8}T[0-9]{6})([0-9]{7})Z", value)
+    if not match:
+        raise ValueError("Invalid e-Nabavke timestamp.")
+    stamp = datetime.strptime(match[1], "%Y%m%dT%H%M%S")
+    return stamp.isoformat() + "." + match[2] + "Z"
+
+
+def ba_observation(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid e-Nabavke observation.")
+    kind, record, stamp, updated, *details = value.split(".")
+    if kind not in BA_STATES or not re.fullmatch(r"[1-9][0-9]{0,9}", record):
+        raise ValueError("Invalid e-Nabavke record.")
+    result = {"status": BA_STATES[kind], "record_id": record, "last_updated": ba_timestamp(updated)}
+    if kind == "contract":
+        authority, supplier, amount = details
+        if (any(not re.fullmatch(r"[1-9][0-9]{0,9}", item) for item in (authority, supplier))
+                or not re.fullmatch(r"(?:0|[1-9][0-9]{0,19})(?:_[0-9]{0,17}[1-9])?", amount)):
+            raise ValueError("Invalid e-Nabavke contract.")
+        result.update(contract_date=ba_timestamp(stamp), contracting_authority_id=authority,
+                      supplier_group_id=supplier, value=amount.replace("_", "."))
+    else:
+        number, procedure = details
+        if (not re.fullmatch(r"[0-9]{1,10}(?:-[0-9]{1,10}){2,7}/[0-9]{2,4}", number)
+                or not re.fullmatch(r"[1-9][0-9]{0,9}", procedure)):
+            raise ValueError("Invalid e-Nabavke notice.")
+        result.update(announced=ba_timestamp(stamp), number=number, procedure_id=procedure)
+    return result
+
+
+def ba_event(value):
+    sequence, record = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid e-Nabavke observation number.")
+    return {"sequence": int(sequence), **ba_observation(record)}
+
+
+HK_SOURCE = "DATA.GOV.HK · Planning Applications Considered by the Town Planning Board · © Town Planning Board, Hong Kong SAR Government"
+HK_DECISIONS = (
+    "Agreed", "Approved", "Approved/Agreed", "Approved on a temporary basis", "Approved with condition(s)",
+    "Approved with condition(s) on a temporary basis", "Deferred", "Not agreed", "Not to consider",
+    "Partially agreed", "Partially approved", "Partially approved/Partially agreed", "Rejected", "Rejected/Not agreed",
+)
+
+
+DATED_SOURCES = {"bn": "judiciary", "sm": "upte", "hk": "tpb", "jm": "gojep"}
+
+
+def hk_event(value):
+    return dated_event("hk", value)
+
+
+def dated_event(country, value):
+    if country in ("sm", "bn"):
+        match = re.fullmatch(r"([1-9][0-9]{0,8})\.([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9a-f]{64})", value)
+        if not match:
+            raise ValueError("Invalid dated PDF observation.")
+        return {"sequence": int(match[1]), "status": PUBLIC_LABELS[country][0],
+                ("decision_date" if country == "bn" else "publication_date"): date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+    if not match or match[2] not in PUBLIC_STATES[country]:
+        raise ValueError("Invalid dated public observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]],
+            "decision_date": date.fromisoformat(match[3]).isoformat()}
+
+
+BE_STATES = ("Instruction", "Octroyé", "Refusé", "Recours")
+
+
+def be_event(value):
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2}|none)", value)
+    if not match or match[2] not in PUBLIC_STATES["be"]:
+        raise ValueError("Invalid Brussels permit observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES["be"][match[2]],
+            "notification_date": None if match[3] == "none" else date.fromisoformat(match[3]).isoformat()}
+
+
+MZ_SOURCE = "Instituto Nacional de Tecnologias de Informação e Comunicação (INTIC)"
+MZ_URL = "https://intic.gov.mz/registo-e-licenciamento/"
+MZ_STATE = "Listed as a licensed cloud service provider in the INTIC register"
+
+
+def mz_snapshot(edition, rows):
+    if not isinstance(edition, str) or not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", edition):
+        raise ValueError("Invalid INTIC edition.")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Expected INTIC provider rows.")
+    locations = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"category", "location"}:
+            raise ValueError("Invalid INTIC row.")
+        location = row["location"]
+        fields = [row["category"]]
+        if location is not None or len(rows) != 1:
+            fields.append(location)
+        for field in fields:
+            if not isinstance(field, str) or not field or not field.isprintable() or field != " ".join(field.split()):
+                raise ValueError("Invalid INTIC category or location.")
+        locations.append(location or "")
+    if locations != sorted(set(locations)):
+        raise ValueError("INTIC locations must be unique and ordered.")
+    raw = json.dumps([edition, rows], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    if len(raw) > 32768:
+        raise ValueError("INTIC observation too large.")
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def mz_event(value):
+    sequence, _, payload = value.partition(".")
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,43691}", payload):
+        raise ValueError("Invalid INTIC event.")
+    raw = urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+    data = json.loads(raw.decode())
+    if not isinstance(data, list) or len(data) != 2 or mz_snapshot(*data) != payload:
+        raise ValueError("Invalid INTIC snapshot.")
+    return {"sequence": int(sequence), "status": MZ_STATE, "register_edition": data[0], "licence_rows": data[1]}
+
+
+GEBIZ_STATE = "GeBIZ tender result observed"
+GEBIZ_SOURCE = "Ministry of Finance · Government Procurement via GeBIZ"
+GEBIZ_URL = "https://data.gov.sg/datasets/d_acde1106003906a75c3fa052592f2fcb/view"
+
+
+def gebiz_snapshot(rows):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
+        raise ValueError("Expected complete GeBIZ results.")
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValueError("Invalid GeBIZ result pair.")
+        for field in row:
+            if field is not None and (not isinstance(field, str) or not field or
+                                      len(field) > 500 or not field.isprintable()):
+                raise ValueError("Invalid GeBIZ result field.")
+    ordered = sorted(rows, key=lambda row: (row[0] or "", row[1] or ""))
+    raw = json.dumps(ordered, ensure_ascii=False, separators=(",", ":")).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def gebiz_event(value):
+    sequence, _, payload = value.partition(".")
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,535000}", payload):
+        raise ValueError("Invalid GeBIZ event.")
+    rows = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode())
+    if gebiz_snapshot(rows) != payload:
+        raise ValueError("Invalid GeBIZ snapshot.")
+    return {"sequence": int(sequence), "status": GEBIZ_STATE, "record_count": len(rows),
+            "results": [{"tender_detail_status": label, "award_date": date} for label, date in rows]}
+
+
 GW_SOURCE = "Guinea-Bissau · DGCP"
 GW_URL = "https://dgcp.mef.gw/concursos/concursos-lancados"
 GW_STATES = {"award": "Award listed in DGCP register", "contract": "Contract listed in DGCP register"}
@@ -607,11 +812,23 @@ def ni_event(value):
     return {"sequence": int(sequence), **ni_observation(publication)}
 
 
-PUBLIC_SOURCES = {"ss": (SS_SOURCE, SS_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"ss": (SS_SOURCE, SS_URL), "dj": ("Djibouti · CNMP", CNMP_URL), "ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["bn"] = ("Brunei Judiciary · Court of Appeal", "https://www.judiciary.gov.bn/category/court-of-appeal-bn/")
+PUBLIC_SOURCES["sm"] = ("UPTE · Espropri", "https://www.gov.sm/pub2/GovSM/Dipartimenti/Dipartimento-Territorio-e-Ambiente/"
+                        "Ufficio-Pianificazione-Territoriale-e-per-l-Edilizia/Espropri.html")
+PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
+PUBLIC_SOURCES["hk"] = (HK_SOURCE, "https://data.gov.hk/en-data/dataset/tpd-tpb1-planning-applications-considered-by-the-tpb")
+PUBLIC_SOURCES["be"] = ("Brussels-Capital Region · OpenPermits", "https://openpermits.brussels/fr")
+PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
+
+
 def public_attribution(country, environment, items=()):
+    if country == "sg" and environment == "prod" and items and all(item["id"].startswith("gebiz:") for item in items):
+        return {"source": GEBIZ_SOURCE, "source_url": GEBIZ_URL,
+                "licence_url": "https://developers.data.gov.sg/open-data-licence"}
     if country == "ir" and items and all(item["id"].split(":")[-1].startswith("invoice-lifecycle-") for item in items):
         return {"source": IR_LIFECYCLE_SOURCE, "source_url": IR_LIFECYCLE_URL}
     if country == "by" and len(items) == 1 and items[0]["id"].startswith("spt-import:"):
@@ -623,6 +840,15 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "dj": (CNMP_STATE,),
+    "ba": tuple(BA_STATES.values()),
+    "sg": (GEBIZ_STATE,),
+    "bn": ("Judgment published",),
+    "sm": ("State Congress resolution listed in land-acquisition register",),
+    "jm": ("Contract award notice published",),
+    "hk": HK_DECISIONS,
+    "be": BE_STATES,
+    "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),
     "ni": tuple(NI_STATES.values()),
     "lb": tuple(LB_STATES.values()),

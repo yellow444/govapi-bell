@@ -15,6 +15,10 @@ class ContractTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             db = Path(directory) / "watch.sqlite"
             for value, expected in ((baseline, 1), (baseline, 0), (baseline.replace("100", "200"), 1),
+                                    (baseline.replace("USD", "SSP"), 1),
+                                    (baseline.replace("Example Ltd", "Other Ltd"), 1),
+                                    (baseline.replace("09-28", "09-29"), 1),
+                                    (baseline.replace("09-15", "09-16"), 1),
                                     (baseline.replace("Awarded", "Cancelled"), 1), (baseline, 1)):
                 item["id"] = f"ppdaa:contract:1.{value}"
                 item["subject"] = "contract · " + value.split("|")[0]
@@ -24,4 +28,4 @@ class ContractTests(unittest.TestCase):
                 ingest(db, snapshot)
             items = read_archive(db, 10)["items"]
             self.assertEqual(sorted(ss_event(row["id"].split(":")[-1])["sequence"] for row in items),
-                             [1, 2, 3, 4])
+                             list(range(1, 9)))
