@@ -577,9 +577,24 @@ SS_SOURCE = "South Sudan · PPDAA"
 SS_URL = "https://tenderportal.ppdaa.gov.ss/awarded-contracts"
 
 
+def ss_bid_observation(value):
+    _, stage, listed, card, digest = value.split("|")
+    if (stage not in ("Current", "Closed")
+            or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}", listed)
+            or date.fromisoformat(card).isoformat() != card
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+        raise ValueError("Invalid PPDAA bid details.")
+    deadline = datetime.strptime(listed, "%Y-%m-%dT%H%M")
+    return {"status": stage, "list_deadline": deadline.isoformat(timespec="minutes"),
+            "card_deadline": card, "dates_match": deadline.date().isoformat() == card,
+            "pdf_sha256": digest}
+
+
 def ss_observation(value):
     if not isinstance(value, str):
         raise ValueError("Invalid PPDAA observation.")
+    if value.startswith("bid|"):
+        return ss_bid_observation(value)
     status, amount, currency, provider, awarded, signed = value.split("|")
     if (not re.fullmatch(r"[A-Za-z][A-Za-z -]{0,59}", status)
             or not re.fullmatch(r"(?:0|[1-9][0-9]{0,17})\.[0-9]{2}", amount)
@@ -878,6 +893,9 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 
 def public_attribution(country, environment, items=()):
+    if country == "ss" and environment == "prod" and items and all(
+            item["id"].split(":")[-1].partition(".")[2].startswith("bid|") for item in items):
+        return {"source": SS_SOURCE, "source_url": "https://tenderportal.ppdaa.gov.ss/"}
     if country == "sg" and environment == "prod" and items and all(item["id"].startswith("gebiz:") for item in items):
         return {"source": GEBIZ_SOURCE, "source_url": GEBIZ_URL,
                 "licence_url": "https://developers.data.gov.sg/open-data-licence"}

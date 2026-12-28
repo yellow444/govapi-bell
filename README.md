@@ -335,6 +335,10 @@ python bell.py --db /private/tender.sqlite --public-case cm --reference my-tende
 
 The first successful read records a baseline. Repeat the command to track new award decisions and changes to the supplier, corrected total in FCFA and publication date. A missing decision or failed check preserves the last valid snapshot. Load the export with Core's `--bell-feed` and read `/api/bell-archive?country=cm&reference=my-tender`.
 
+### South Sudan · PPDAA tender notices
+
+Use the same public case command below with a Core alias mapped to `bid|492|SS-MGCSW-580060-GO-RFQ`. The first observation records the stage, list deadline, detail date and PDF SHA-256. Repeat the check with the same database to detect closure, deadline changes or replacement documents. Core reports whether the two dates agree.
+
 ### South Sudan · PPDAA contract awards
 
 Configure the contract ID and bid number (`484|SS-MWRI-556003-GO-RFB`) under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ss/README.md#local-check). Use a separate database per contract.
