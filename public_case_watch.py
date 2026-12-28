@@ -573,7 +573,7 @@ HK_DECISIONS = (
 )
 
 
-DATED_SOURCES = {"sm": "upte", "hk": "tpb", "jm": "gojep"}
+DATED_SOURCES = {"bn": "judiciary", "sm": "upte", "hk": "tpb", "jm": "gojep"}
 
 
 def hk_event(value):
@@ -581,12 +581,12 @@ def hk_event(value):
 
 
 def dated_event(country, value):
-    if country == "sm":
+    if country in ("sm", "bn"):
         match = re.fullmatch(r"([1-9][0-9]{0,8})\.([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9a-f]{64})", value)
         if not match:
-            raise ValueError("Invalid UPTE resolution observation.")
-        return {"sequence": int(match[1]), "status": PUBLIC_LABELS["sm"][0],
-                "publication_date": date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
+            raise ValueError("Invalid dated PDF observation.")
+        return {"sequence": int(match[1]), "status": PUBLIC_LABELS[country][0],
+                ("decision_date" if country == "bn" else "publication_date"): date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
     match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
     if not match or match[2] not in PUBLIC_STATES[country]:
         raise ValueError("Invalid dated public observation.")
@@ -742,6 +742,7 @@ PUBLIC_SOURCES = {"ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (N
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
+PUBLIC_SOURCES["bn"] = ("Brunei Judiciary · Court of Appeal", "https://www.judiciary.gov.bn/category/court-of-appeal-bn/")
 PUBLIC_SOURCES["sm"] = ("UPTE · Espropri", "https://www.gov.sm/pub2/GovSM/Dipartimenti/Dipartimento-Territorio-e-Ambiente/"
                         "Ufficio-Pianificazione-Territoriale-e-per-l-Edilizia/Espropri.html")
 PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
@@ -767,6 +768,7 @@ def public_attribution(country, environment, items=()):
 PUBLIC_LABELS = {
     "ba": tuple(BA_STATES.values()),
     "sg": (GEBIZ_STATE,),
+    "bn": ("Judgment published",),
     "sm": ("State Congress resolution listed in land-acquisition register",),
     "jm": ("Contract award notice published",),
     "hk": HK_DECISIONS,
