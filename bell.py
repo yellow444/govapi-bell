@@ -1158,6 +1158,8 @@ def ingest(db, snapshot):
             if previous:
                 last = previous[0].rsplit(":", 1)[1]
                 prior = parse(last)
+                if scope[0] == "ss" and prior.keys() != saved.keys():
+                    raise ValueError("The PPDAA observation type changed.")
                 if scope[0] == "cm":
                     cm_changes(prior, saved)
                 sequence = prior["sequence"]
