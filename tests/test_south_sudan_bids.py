@@ -27,3 +27,18 @@ class TenderTests(unittest.TestCase):
             items = read_archive(db, 10)["items"]
             self.assertEqual(sorted(ss_event(row["id"].split(":")[-1])["sequence"] for row in items),
                              list(range(1, 7)))
+
+    def test_pdf_deadline_after_legacy_snapshot(self):
+        base = "bid|Current|2027-01-12T0600|2027-01-12|" + "a" * 64
+        item = {"received_at": "2026-12-28T00:00:00+00:00", "subject": "tender · Current"}
+        snapshot = {"schema": 1, "country": "ss", "environment": "prod", "organization": "office",
+                    "case_binding": ("tender", "b" * 64), "items": [item]}
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            for suffix, count in (("", 1), ("|2027-01-12T1700", 1), ("|2027-01-12T1700", 0),
+                                  ("|2027-01-12T1800", 1), ("", 1)):
+                item["id"] = "ppdaa:tender:1." + base + suffix
+                self.assertEqual(ingest(db, snapshot)[0], count)
+            for suffix in ("|", "|2027-01-12T2500", "|2027-01-12T1700|extra"):
+                with self.assertRaises(ValueError):
+                    ss_event("1." + base + suffix)
