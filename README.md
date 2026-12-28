@@ -325,6 +325,16 @@ python bell.py --db /private/tender.sqlite --public-case gw --reference my-tende
 
 The first successful check records a baseline. Repeat it to compare the award, supplier digest, dates and contract details. A failed read leaves the last observation intact. A contract missing from the annual register has unknown status outside that report.
 
+### Cameroon · ARMP tender publications
+
+Configure the full tender number, buyer and subject under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/cm/README.md#local-check). Use a separate database per tender.
+
+```sh
+python bell.py --db /private/tender.sqlite --public-case cm --reference my-tender --organization office --environment prod --output /private/tender.json
+```
+
+The first successful read records a baseline. Repeat the command to track new award decisions and changes to the supplier, corrected total in FCFA and publication date. A missing decision or failed check preserves the last valid snapshot. Load the export with Core's `--bell-feed` and read `/api/bell-archive?country=cm&reference=my-tender`.
+
 ### South Sudan · PPDAA contract awards
 
 Configure the contract ID and bid number (`484|SS-MWRI-556003-GO-RFB`) under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ss/README.md#local-check). Use a separate database per contract.
