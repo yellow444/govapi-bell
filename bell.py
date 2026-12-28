@@ -1168,6 +1168,8 @@ def ingest(db, snapshot):
                 prior = parse(last)
                 if lr_tender and prior["tender_id"] != saved["tender_id"]:
                     raise ValueError("The PPCC tender changed.")
+                if lr_tender and prior["awards"] is not None and saved["awards"] is None:
+                    raise ValueError("The PPCC tender snapshot is missing award data.")
                 if scope[0] == "ss" and prior.keys() != saved.keys():
                     raise ValueError("The PPDAA observation type changed.")
                 if scope[0] == "cm":
