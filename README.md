@@ -234,6 +234,16 @@ python bell.py --db /private/notice.sqlite --public-case ni --reference my-notic
 
 Keep one archive per notice. An unchanged response adds no entry. A failed lookup leaves the last observation intact.
 
+### Djibouti · CNMP procurement
+
+Configure a local alias for a five-digit reference such as `01928` in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/dj/README.md). Use one archive per alias.
+
+```sh
+python bell.py --public-case dj --reference purchase --organization office --environment prod --db /private/purchase.sqlite --output /private/purchase.json
+```
+
+Repeat the command to compare the procurement status and each lot's supplier, amount and award date. The first read records a baseline. A change or reversion creates one complete observation. Reordering lots has no effect. If a lot disappears, the card changes identity or Core cannot verify the results against the first three register pages, Bell keeps the previous history.
+
 ### Bosnia and Herzegovina · e-Nabavke procurement
 
 Configure a fixed record ID in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ba/README.md). Use a bare ID for an award notice, `termination:37310` for a termination notice or `contract:1039716` for a lot contract. Keep a separate archive per alias.
