@@ -193,9 +193,29 @@ def _liberia_token(data):
     return urlsafe_b64encode(raw).decode().rstrip("=")
 
 
+LIBERIA_PROCUREMENT_FIELDS = ("buyer", "procurement_method", "procurement_method_details",
+                              "has_enquiries", "award_period")
+
+
 def liberia_terms_key(terms):
-    if not isinstance(terms, dict) or set(terms) != {"value", "enquiry_period", "number_of_tenderers", "tenderers"}:
+    base = {"value", "enquiry_period", "number_of_tenderers", "tenderers"}
+    if not isinstance(terms, dict) or set(terms) not in (base, base.union(LIBERIA_PROCUREMENT_FIELDS)):
         raise ValueError("Invalid PPCC tender terms.")
+    if "buyer" in terms:
+        if terms["buyer"] is not None:
+            _liberia_parties([terms["buyer"]])
+        for field in ("procurement_method", "procurement_method_details"):
+            method = terms[field]
+            if method is not None and (not isinstance(method, str) or not method.strip() or len(method) > 512):
+                raise ValueError("Invalid PPCC procurement method.")
+        if terms["has_enquiries"] is not None and type(terms["has_enquiries"]) is not bool:
+            raise ValueError("Invalid PPCC enquiry flag.")
+        award = terms["award_period"]
+        if award is not None:
+            if not isinstance(award, dict) or not award or not set(award) <= {"startDate", "endDate"}:
+                raise ValueError("Invalid PPCC award period.")
+            for stamp in award.values():
+                liberia_award_times(stamp, stamp)
     _liberia_value(terms["value"])
     period = terms["enquiry_period"]
     if not isinstance(period, dict) or set(period) != {"startDate", "endDate"}:

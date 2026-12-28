@@ -19,18 +19,26 @@ class LiberiaTenderTests(unittest.TestCase):
         joined = {**terms, "number_of_tenderers": 2, "tenderers": participants}
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "watch.sqlite"
+            details = {**terms, "buyer": {"id": "1674", "name": "Ministry"},
+                       "procurement_method": "open", "procurement_method_details": "Open bidding",
+                       "has_enquiries": False, "award_period": {"startDate": "2026-02-02T14:10:00Z"}}
             for row in (None, terms, terms, {**terms, "tenderers": []}, joined,
                         {**joined, "tenderers": participants[::-1]},
                         {**joined, "value": {"amount": 574841, "currency": "USD"}},
                         {**joined, "enquiry_period": {**terms["enquiry_period"], "endDate": "2026-01-30T16:00:00Z"}},
-                        terms):
+                        terms, details, details, {**details, "has_enquiries": True}, details):
                 value = legacy if row is None else legacy + "|" + liberia_terms_key(row)
                 snapshot["items"] = [{"id": "ppcc-tender:bid:1." + value, "subject": "bid · complete",
                                       "received_at": "2026-08-26T00:00:00+00:00"}]
                 _, feed = ingest(db, snapshot)
             events = [liberia_tender_event(item["id"].split(":")[-1]) for item in feed["items"]]
             events.sort(key=lambda event: event["sequence"])
-            self.assertEqual([event["number_of_tenderers"] for event in events], [None, 0, 0, 2, 2, 2, 0])
+            self.assertEqual([event["number_of_tenderers"] for event in events], [None, 0, 0, 2, 2, 2, 0, 0, 0, 0])
+            self.assertNotIn("buyer", events[6])
+            self.assertEqual([event["has_enquiries"] for event in events[7:]], [False, True, False])
+            snapshot["items"][0]["id"] = "ppcc-tender:bid:1." + legacy + "|" + liberia_terms_key(terms)
+            with self.assertRaises(ValueError):
+                ingest(db, snapshot)
             self.assertIsNone(events[1]["tenderers"])
             self.assertEqual(events[2]["tenderers"], [])
             snapshot["items"][0]["id"] = "ppcc-tender:bid:1." + legacy
