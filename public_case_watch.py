@@ -162,6 +162,43 @@ LIBERIA_SOURCE = "Liberia Public Procurement and Concessions Commission · compi
 LIBERIA_URL = "https://eprocurement.ppcc.gov.lr/ocds/report/home.action#/records"
 
 
+LIBERIA_ARCHIVE = "https://data.open-contracting.org/en/publication/156/download?name=2026.jsonl.gz"
+
+
+def liberia_tender_observation(value):
+    if not isinstance(value, str) or len(value) > 16000:
+        raise ValueError("Invalid PPCC tender observation.")
+    number, status, deadline, amendments, documents = value.split("|")
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in ("active", "complete", "cancelled"):
+        raise ValueError("Invalid PPCC tender identity or status.")
+    end = deadline.replace("_", ":")
+    liberia_award_times(end, end)
+    changes = {}
+    for entry in amendments.split(",") if amendments else []:
+        key, stamp = entry.split("@")
+        if not re.fullmatch(number + r" - [0-9]{1,20}", key) or key in changes:
+            raise ValueError("Invalid PPCC amendment.")
+        stamp = stamp.replace("_", ":")
+        liberia_award_times(stamp, stamp)
+        changes[key] = stamp
+    files = {}
+    for entry in documents.split(",") if documents else []:
+        key, digest = entry.split("@")
+        if not re.fullmatch(r"[0-9]{1,20}", key) or key in files or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("Invalid PPCC document.")
+        files[key] = digest
+    if list(changes) != sorted(changes) or list(files) != sorted(files):
+        raise ValueError("Expected ordered PPCC entries.")
+    return {"tender_id": number, "status": status, "deadline": end, "amendments": changes, "documents": files}
+
+
+def liberia_tender_event(value):
+    sequence, details = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid PPCC observation sequence.")
+    return {"sequence": int(sequence), **liberia_tender_observation(details)}
+
+
 def liberia_award_times(award, publication):
     for value in (award, publication):
         if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
@@ -899,6 +936,9 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 
 def public_attribution(country, environment, items=()):
+    if country == "lr" and environment == "prod" and items and all(
+            item["id"].startswith("ppcc-tender:") for item in items):
+        return {"source": LIBERIA_SOURCE, "source_url": LIBERIA_ARCHIVE}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("bid|") for item in items):
         return {"source": SS_SOURCE, "source_url": "https://tenderportal.ppdaa.gov.ss/"}
@@ -949,7 +989,7 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD,),
+    "lr": (LIBERIA_AWARD, "active", "complete", "cancelled"),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
