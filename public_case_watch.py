@@ -578,15 +578,21 @@ SS_URL = "https://tenderportal.ppdaa.gov.ss/awarded-contracts"
 
 
 def ss_bid_observation(value):
-    _, stage, listed, card, digest = value.split("|")
+    _, stage, listed, card, digest, *extra = value.split("|")
+    if extra and (len(extra) != 1 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}", extra[0])):
+        raise ValueError("Invalid PPDAA PDF deadline.")
     if (stage not in ("Current", "Closed")
             or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}", listed)
             or date.fromisoformat(card).isoformat() != card
             or not re.fullmatch(r"[0-9a-f]{64}", digest)):
         raise ValueError("Invalid PPDAA bid details.")
     deadline = datetime.strptime(listed, "%Y-%m-%dT%H%M")
+    pdf = datetime.strptime(extra[0], "%Y-%m-%dT%H%M") if extra else None
     return {"status": stage, "list_deadline": deadline.isoformat(timespec="minutes"),
             "card_deadline": card, "dates_match": deadline.date().isoformat() == card,
+            "pdf_deadline": pdf.isoformat(timespec="minutes") if pdf else None,
+            "pdf_matches_list": pdf == deadline if pdf else None,
+            "pdf_matches_card": pdf.date().isoformat() == card if pdf else None,
             "pdf_sha256": digest}
 
 
