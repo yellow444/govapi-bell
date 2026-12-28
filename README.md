@@ -245,6 +245,16 @@ python bell.py --public-case ba --reference my-termination --organization office
 The first read records a baseline. Repeat the command to compare the record fields and the full update timestamp. A return to an earlier value creates a new observation. An unsuccessful read leaves the existing archive intact.
 
 
+### Brunei Court of Appeal
+
+Configure a fixed judgment slug in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bn/README.md) and use one archive per alias.
+
+```sh
+python bell.py --db /private/appeal.sqlite --public-case bn --reference my-appeal --organization office --environment prod --output /private/appeal.json
+```
+
+Bell records the first decision date and PDF SHA-256 digest. It adds an observation when either changes, even if the PDF URL stays the same. A failed read leaves the archive intact.
+
 ### San Marino · UPTE
 
 Configure the meeting date and resolution number in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/sm/README.md). Use one archive per resolution.

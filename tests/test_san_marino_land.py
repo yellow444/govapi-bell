@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from bell import ingest, read_archive
+from bell import ingest, provider_snapshot, read_archive
 from public_case_watch import dated_event
 
 
@@ -32,3 +34,21 @@ class UpteTests(unittest.TestCase):
         for value in ("1.2025-02-29." + "a" * 64, "1.2025-07-09." + "a" * 63, "1.2025-07-09." + "g" * 64):
             with self.assertRaises(ValueError):
                 dated_event("sm", value)
+
+    def test_brunei_date_and_replacement(self):
+        status = {"country": "bn", "environment": "prod", "binding": "a" * 64,
+                  "code": "judgment-published", "decision_date": "2026-12-01", "pdf_sha256": "b" * 64}
+        with TemporaryDirectory() as directory, patch("bell.HTTPConnection") as connection:
+            db = Path(directory) / "watch.sqlite"
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            for day, digest, added in ((1, "b", 1), (1, "b", 0), (2, "b", 1), (2, "c", 1)):
+                status.update(decision_date=f"2026-12-0{day}", pdf_sha256=digest * 64)
+                response.read.return_value = json.dumps(status).encode()
+                snapshot = provider_snapshot("bn", "appeal", "office", "prod", 8000)
+                self.assertEqual(ingest(db, snapshot)[0], added)
+            status["pdf_sha256"] = "invalid"
+            response.read.return_value = json.dumps(status).encode()
+            with self.assertRaises(ValueError):
+                provider_snapshot("bn", "appeal", "office", "prod", 8000)
+            self.assertEqual(len(read_archive(db, 10)["items"]), 3)
