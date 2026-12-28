@@ -521,6 +521,58 @@ def qa_observation(value):
     return wipo_observation("qa", value)
 
 
+CM_SOURCE = "Cameroon · ARMP"
+CM_URL = "https://www.armp.cm/recherche_avancee"
+CM_STAGES = ("Invitation published", "Award published", "Multiple decisions published")
+
+
+def cm_observation(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid ARMP observation.")
+    invitation, *decisions = value.split("|")
+    if not re.fullmatch(r"[1-9][0-9]{0,11}", invitation) or len(decisions) > 9:
+        raise ValueError("Invalid ARMP publication set.")
+    results = []
+    previous = 0
+    for decision in decisions:
+        number, published, supplier, amount = decision.split("~")
+        if (not re.fullmatch(r"[1-9][0-9]{0,11}", number) or int(number) <= previous
+                or date.fromisoformat(published).isoformat() != published
+                or not re.fullmatch(r"[^:|~\x00-\x1f]{1,200}", supplier)
+                or supplier != " ".join(supplier.split()) or supplier.lower() in ("null", "none", "-")
+                or not re.fullmatch(r"[1-9][0-9]{0,17}", amount)):
+            raise ValueError("Invalid ARMP award.")
+        previous = int(number)
+        results.append({"id": number, "published_on": published, "supplier": supplier, "amount_fcfa": amount})
+    return {"status": CM_STAGES[min(len(results), 2)], "invitation_id": invitation, "decisions": results}
+
+
+def cm_event(value):
+    sequence, details = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid ARMP observation number.")
+    return {"sequence": int(sequence), **cm_observation(details)}
+
+
+def cm_changes(previous, current):
+    if previous["invitation_id"] != current["invitation_id"]:
+        raise ValueError("The ARMP invitation changed.")
+    old = {item["id"]: item for item in previous["decisions"]}
+    new = {item["id"]: item for item in current["decisions"]}
+    if not old.keys() <= new.keys():
+        raise ValueError("Incomplete ARMP decision history.")
+    changes = {}
+    for number, item in new.items():
+        if number not in old:
+            changes[number] = {"new_decision": item}
+        else:
+            fields = {key: {"old": old[number][key], "new": value}
+                      for key, value in item.items() if old[number][key] != value}
+            if fields:
+                changes[number] = fields
+    return changes
+
+
 SS_SOURCE = "South Sudan · PPDAA"
 SS_URL = "https://tenderportal.ppdaa.gov.ss/awarded-contracts"
 
@@ -812,7 +864,7 @@ def ni_event(value):
     return {"sequence": int(sequence), **ni_observation(publication)}
 
 
-PUBLIC_SOURCES = {"ss": (SS_SOURCE, SS_URL), "dj": ("Djibouti · CNMP", CNMP_URL), "ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
+PUBLIC_SOURCES = {"cm": (CM_SOURCE, CM_URL), "ss": (SS_SOURCE, SS_URL), "dj": ("Djibouti · CNMP", CNMP_URL), "ba": (BA_SOURCE, BA_URL), "gw": (GW_SOURCE, GW_URL), "ni": (NI_SOURCE, NI_URL), "ki": (KI_SOURCE, KI_URL), "sl": (SL_SOURCE, SL_URL), **WIPO_SOURCES, "lb": (LB_SOURCE, LB_URL), "ad": (AD_SOURCE, AD_URL), "et": (ET_SOURCE, ET_URL), "us": (US_SOURCE, US_URL), "ls": (LS_SOURCE, LS_URL), "bf": (BF_SOURCE, BF_URL), "gd": (GD_SOURCE, GD_URL), "ir": (IR_SOURCE, IR_URL), "by": (BY_SOURCE, BY_URL), "kh": (KH_SOURCE, KH_URL), "sn": (SN_SOURCE, SN_URL), "tl": (TL_SOURCE, TL_URL), "gm": (GM_SOURCE, GM_URL), "sc": (SC_SOURCE, SC_URL), "mh": (MH_SOURCE, MH_URL), "sz": (SZ_SOURCE, SZ_URL), "az": (AZ_SOURCE, AZ_URL), "lc": (LC_SOURCE, LC_URL), "kw": (KW_SOURCE, KW_URL), "uz": (UZ_SOURCE, UZ_URL), "li": (LI_SOURCE, LI_URL), "lr": (LIBERIA_SOURCE, LIBERIA_URL), "kg": (KG_SOURCE, KG_URL), "bs": (BS_SOURCE, BS_URL), "xk": (KOSOVO_SOURCE, KOSOVO_URL), **COMPANY_REGISTERS, "vc": (VC_SOURCE, VC_URL), "to": (TONGA_CT_SOURCE, "https://www.revenue.gov.to/"), "bt": (BHUTAN_SOURCE, BHUTAN_URL), "mo": (MACAO_SOURCE, MACAO_URL), "la": (LAOREG_SOURCE, LAOREG_URL), "ae": (ECAS_SOURCE, ECAS_URL), "ma": (ONSSA_SOURCE, ONSSA_URL), "bd": (BANGLADESH_SOURCE, BANGLADESH_URL), "mn": (MONGOLIA_SOURCE, MONGOLIA_URL), "gh": (GHANA_SOURCE, GHANA_URL), "bh": (BAHRAIN_SOURCE, BAHRAIN_URL), "cn": (CHINA_SOURCE, CHINA_URL), "hr": (CROATIA_SOURCE, CROATIA_URL), "bw": (BOTSWANA_SOURCE, BOTSWANA_URL), "fi": (HELSINKI_SOURCE, HELSINKI_URL), "in": (CCI_SOURCE, CCI_URL),
                   "ng": (GREENBOOK_SOURCE, GREENBOOK_URL), "tr": (REKABET_SOURCE, REKABET_URL), "tw": (JOIN_SOURCE, JOIN_URL), "vn": (HUE_SOURCE, HUE_URL)}
 
 
@@ -840,6 +892,7 @@ def public_attribution(country, environment, items=()):
 
 
 PUBLIC_LABELS = {
+    "cm": CM_STAGES,
     "dj": (CNMP_STATE,),
     "ba": tuple(BA_STATES.values()),
     "sg": (GEBIZ_STATE,),
