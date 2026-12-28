@@ -92,7 +92,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if country != "gb" or environment != "test" or not re.fullmatch(r"vat-[0-9a-f]{20}", reference):
             raise ValueError("Select the UK sandbox VAT operation alias from Core.")
         path = "/api/hmrc-vat-test/return/" + reference
-    connection = HTTPConnection("127.0.0.1", port, timeout={"cm": 150, "ss": 75, "dj": 65, "bn": 65, "sm": 40, "jm": 80, "mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
+    connection = HTTPConnection("127.0.0.1", port, timeout={"lr": 60, "cm": 150, "ss": 75, "dj": 65, "bn": 65, "sm": 40, "jm": 80, "mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -436,14 +436,15 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 or not isinstance(code, str) or (country != "ss" and code not in PUBLIC_STATES[country])
                 or not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding)):
             raise ValueError("Core returned an unrecognized public observation.")
-        if country in ("ss", "cm"):
-            from public_case_watch import cm_observation, ss_observation, status_code
+        if country in ("ss", "cm") or country == "lr" and "observation" in status:
+            from public_case_watch import cm_observation, ss_observation, liberia_tender_observation, status_code
 
             value = status.get("observation")
-            observation = cm_observation(value) if country == "cm" else ss_observation(value)
+            source, parse = {"ss": ("ppdaa", ss_observation), "cm": ("armp", cm_observation),
+                             "lr": ("ppcc-tender", liberia_tender_observation)}[country]
+            observation = parse(value)
             if status_code(observation["status"]) != code:
                 raise ValueError("The status differs from the procurement details.")
-            source = "armp" if country == "cm" else "ppdaa"
             return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
                     "case_binding": (reference, binding),
                     "items": [{"id": f"{source}:{reference}:1.{value}",
@@ -660,6 +661,10 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                     "items": [{"id": f"napp-reissue:{reference}:{value}", "subject": f"{reference} · {event['status']}",
                                "received_at": datetime.now(timezone.utc).isoformat()}]}
         if country == "lr":
+            from public_case_watch import status_code
+
+            if code != status_code(LIBERIA_AWARD):
+                raise ValueError("Expected a PPCC supplier award.")
             key = liberia_observation_key(status.get("award_at"), status.get("package_published_at"))
             return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
                     "case_binding": (reference, binding),
@@ -1139,17 +1144,20 @@ def ingest(db, snapshot):
                 else:
                     payload = event.partition(".")[2]
                     items = [(f"{prefix}:{last['sequence'] + 1}.{payload}", subject, observed)]
-        if scope[0] in ("gw", "ss", "cm"):
-            from public_case_watch import cm_changes, cm_event, gw_event, ss_event
+        lr_tender = scope[0] == "lr" and items and items[0][0].startswith("ppcc-tender:")
+        if scope[0] in ("gw", "ss", "cm") or lr_tender:
+            from public_case_watch import cm_changes, cm_event, gw_event, ss_event, liberia_tender_event
 
             source, parse = {"ss": ("ppdaa", ss_event), "gw": ("dgcp", gw_event),
-                             "cm": ("armp", cm_event)}[scope[0]]
+                             "cm": ("armp", cm_event), "lr": ("ppcc-tender", liberia_tender_event)}[scope[0]]
 
             if scope[2] != "prod" or len(items) != 1:
                 raise ValueError("Expected one public procurement observation.")
             key, subject, observed = items[0]
             prefix, event = key.rsplit(":", 1)
             saved = parse(event)
+            if lr_tender and binding[1] != hashlib.sha256(f"lr|{saved['tender_id']}".encode()).hexdigest():
+                raise ValueError("The PPCC tender does not match the binding.")
             if (prefix != f"{source}:{alias}" or saved["sequence"] != 1
                     or subject != f"{alias} · {saved['status']}"):
                 raise ValueError("Invalid procurement snapshot.")
@@ -1158,6 +1166,8 @@ def ingest(db, snapshot):
             if previous:
                 last = previous[0].rsplit(":", 1)[1]
                 prior = parse(last)
+                if lr_tender and prior["tender_id"] != saved["tender_id"]:
+                    raise ValueError("The PPCC tender changed.")
                 if scope[0] == "ss" and prior.keys() != saved.keys():
                     raise ValueError("The PPDAA observation type changed.")
                 if scope[0] == "cm":
@@ -1203,7 +1213,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
-        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case:
+        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case and not lr_tender:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1:
                 raise ValueError("Expected one matched result per observation.")
