@@ -163,13 +163,15 @@ LIBERIA_URL = "https://eprocurement.ppcc.gov.lr/ocds/report/home.action#/records
 
 
 LIBERIA_ARCHIVE = "https://data.open-contracting.org/en/publication/156/download?name=2026.jsonl.gz"
+LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracting Partnership archive"
+LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
 
 
 def liberia_tender_observation(value):
     if not isinstance(value, str) or len(value) > 16000:
         raise ValueError("Invalid PPCC tender observation.")
     number, status, deadline, amendments, documents = value.split("|")
-    if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in ("active", "complete", "cancelled"):
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in LIBERIA_TENDER_STATES:
         raise ValueError("Invalid PPCC tender identity or status.")
     end = deadline.replace("_", ":")
     liberia_award_times(end, end)
@@ -938,7 +940,7 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 def public_attribution(country, environment, items=()):
     if country == "lr" and environment == "prod" and items and all(
             item["id"].startswith("ppcc-tender:") for item in items):
-        return {"source": LIBERIA_SOURCE, "source_url": LIBERIA_ARCHIVE}
+        return {"source": LIBERIA_TENDER_SOURCE, "source_url": LIBERIA_ARCHIVE}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("bid|") for item in items):
         return {"source": SS_SOURCE, "source_url": "https://tenderportal.ppdaa.gov.ss/"}
@@ -989,7 +991,7 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD, "active", "complete", "cancelled"),
+    "lr": (LIBERIA_AWARD, *LIBERIA_TENDER_STATES),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
