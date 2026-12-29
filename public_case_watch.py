@@ -725,6 +725,13 @@ SS_REGISTRATION = r"(?:PPDAA/)?[A-Z0-9]+-[0-9]{1,12}(?: / [A-Z0-9]+)?"
 
 def ss_bid_observation(value):
     _, stage, listed, card, digest, *extra = value.split("|")
+    procurement_type = procurement_method = procuring_entity = None
+    if len(extra) in (4, 5) and extra[-4] == "details":
+        procurement_type, procurement_method, procuring_entity = extra[-3:]
+        if any(not field or len(field) > 250 or ":" in field or "\ufffd" in field
+               or not field.isprintable() or field != " ".join(field.split()) for field in extra[-3:]):
+            raise ValueError("Invalid PPDAA procurement details.")
+        extra = extra[:-4]
     if extra and (len(extra) != 1 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}", extra[0])):
         raise ValueError("Invalid PPDAA PDF deadline.")
     if (stage not in ("Current", "Closed")
@@ -739,7 +746,8 @@ def ss_bid_observation(value):
             "pdf_deadline": pdf.isoformat(timespec="minutes") if pdf else None,
             "pdf_matches_list": pdf == deadline if pdf else None,
             "pdf_matches_card": pdf.date().isoformat() == card if pdf else None,
-            "pdf_sha256": digest}
+            "pdf_sha256": digest, "procurement_type": procurement_type,
+            "procurement_method": procurement_method, "procuring_entity": procuring_entity}
 
 
 def ss_observation(value):

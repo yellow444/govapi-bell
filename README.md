@@ -347,7 +347,7 @@ list contained the number. Failed checks preserve the previous observation.
 
 ### South Sudan · PPDAA tender notices
 
-Use the same public case command below with a Core alias mapped to `bid|492|SS-MGCSW-580060-GO-RFQ`. The first observation records the stage, list deadline, detail date, any recognized PDF deadline and PDF SHA-256. Repeat the check with the same database to detect closure, deadline changes or replacement documents. Core compares the PDF time with the list and its date with the detail page. Older records lack the PDF deadline, so its first detection can reflect a reader upgrade.
+Use the same public case command below with a Core alias mapped to `bid|492|SS-MGCSW-580060-GO-RFQ`. The first observation records procurement type, method, procuring entity, stage, list deadline, detail date, any recognized PDF deadline and PDF SHA-256. Repeat the check with the same database to detect changes to those fields, closure, deadline changes or replacement documents. Core compares the PDF time with the list and its date with the detail page. Older records may lack the procurement details or PDF deadline. Their first appearance can reflect a reader upgrade.
 
 ### South Sudan · PPDAA contract awards
 
