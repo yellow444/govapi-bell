@@ -165,6 +165,7 @@ LIBERIA_URL = "https://eprocurement.ppcc.gov.lr/ocds/report/home.action#/records
 LIBERIA_ARCHIVE = "https://data.open-contracting.org/en/publication/156/download?name=2026.jsonl.gz"
 LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracting Partnership archive"
 LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
+LIBERIA_UNPUBLISHED = "status not published"
 
 
 def _liberia_value(value):
@@ -195,12 +196,48 @@ def _liberia_token(data):
 
 LIBERIA_PROCUREMENT_FIELDS = ("buyer", "procurement_method", "procurement_method_details",
                               "has_enquiries", "award_period")
+LIBERIA_SCOPE_FIELDS = ("description", "main_procurement_category", "submission_method",
+                        "eligibility_criteria", "items")
+
+
+def _liberia_scope(terms):
+    for field in ("description", "main_procurement_category", "eligibility_criteria"):
+        value = terms[field]
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ValueError("Invalid PPCC tender text.")
+    methods = terms["submission_method"]
+    if methods is not None and (not isinstance(methods, list) or
+                                any(not isinstance(m, str) or not m.strip() for m in methods)):
+        raise ValueError("Invalid PPCC submission method.")
+    items = terms["items"]
+    if items is None:
+        return {"items": None, "submission_method": None if methods is None else sorted(methods)}
+    if not isinstance(items, list):
+        raise ValueError("Invalid PPCC items.")
+    by_id = {}
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"id", "description", "classification"}:
+            raise ValueError("Invalid PPCC item.")
+        classification = item["classification"]
+        if not isinstance(classification, dict) or set(classification) != {"id", "scheme", "description", "uri"}:
+            raise ValueError("Invalid PPCC classification.")
+        if any(not isinstance(v, str) or not v.strip() for v in (item["id"], item["description"], *classification.values())):
+            raise ValueError("Invalid PPCC item text.")
+        if item["id"] in by_id:
+            raise ValueError("Duplicate PPCC item ID.")
+        by_id[item["id"]] = item
+    return {"items": [by_id[key] for key in sorted(by_id)],
+            "submission_method": None if methods is None else sorted(methods)}
 
 
 def liberia_terms_key(terms):
     base = {"value", "enquiry_period", "number_of_tenderers", "tenderers"}
-    if not isinstance(terms, dict) or set(terms) not in (base, base.union(LIBERIA_PROCUREMENT_FIELDS)):
+    procurement = base.union(LIBERIA_PROCUREMENT_FIELDS)
+    if not isinstance(terms, dict) or set(terms) not in (base, procurement, procurement.union(LIBERIA_SCOPE_FIELDS)):
         raise ValueError("Invalid PPCC tender terms.")
+    extended = "items" in terms
+    if extended:
+        terms = {**terms, **_liberia_scope(terms)}
     if "buyer" in terms:
         if terms["buyer"] is not None:
             _liberia_parties([terms["buyer"]])
@@ -216,11 +253,13 @@ def liberia_terms_key(terms):
                 raise ValueError("Invalid PPCC award period.")
             for stamp in award.values():
                 liberia_award_times(stamp, stamp)
-    _liberia_value(terms["value"])
+    if not extended or terms["value"] is not None:
+        _liberia_value(terms["value"])
     period = terms["enquiry_period"]
-    if not isinstance(period, dict) or set(period) != {"startDate", "endDate"}:
-        raise ValueError("Invalid PPCC enquiry period.")
-    liberia_award_times(period["startDate"], period["endDate"])
+    if not extended or period is not None:
+        if not isinstance(period, dict) or set(period) != {"startDate", "endDate"}:
+            raise ValueError("Invalid PPCC enquiry period.")
+        liberia_award_times(period["startDate"], period["endDate"])
     count = terms["number_of_tenderers"]
     if type(count) is not int or count < 0:
         raise ValueError("Invalid PPCC tenderer count.")
@@ -274,10 +313,12 @@ def liberia_tender_observation(value):
     terms = dict.fromkeys(("value", "enquiry_period", "number_of_tenderers", "tenderers"))
     if len(fields) == 7:
         terms = _liberia_decode(fields[6], liberia_terms_key)
-    if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in LIBERIA_TENDER_STATES:
+    states = LIBERIA_TENDER_STATES + (LIBERIA_UNPUBLISHED,) if "items" in terms else LIBERIA_TENDER_STATES
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in states:
         raise ValueError("Invalid PPCC tender identity or status.")
-    end = deadline.replace("_", ":")
-    liberia_award_times(end, end)
+    end = deadline.replace("_", ":") or None
+    if end is not None or "items" not in terms:
+        liberia_award_times(end, end)
     changes = {}
     for entry in amendments.split(",") if amendments else []:
         key, stamp = entry.split("@")
@@ -1143,7 +1184,7 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD, *LIBERIA_TENDER_STATES),
+    "lr": (LIBERIA_AWARD, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
