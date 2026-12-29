@@ -1158,6 +1158,10 @@ def ingest(db, snapshot):
             key, subject, observed = items[0]
             prefix, event = key.rsplit(":", 1)
             saved = parse(event)
+            if scope[0] == "ss" and "registration_number" in saved:
+                number = saved["registration_number"]
+                if binding[1] != hashlib.sha256(f"ss|{number}".encode()).hexdigest():
+                    raise ValueError("The PPDAA registration does not match the binding.")
             if lr_tender and binding[1] != hashlib.sha256(f"lr|{saved['tender_id']}".encode()).hexdigest():
                 raise ValueError("The PPCC tender does not match the binding.")
             if (prefix != f"{source}:{alias}" or saved["sequence"] != 1
