@@ -60,6 +60,30 @@ class GeBIZTests(TestCase):
             self.assertNotIn("agency", events[0]["results"][0])
             self.assertEqual([r["awarded_amt"] for r in events[1]["results"]], ["562500", "850000"])
 
+    def test_supplier_and_description_changes(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            item = {"subject": "tender · " + GEBIZ_STATE, "received_at": "2026-03-30T00:00:00+00:00"}
+            snapshot = {"schema": 1, "country": "sg", "environment": "prod", "organization": "office",
+                        "case_binding": ("tender", "a" * 64), "items": [item]}
+            first = ["Awarded", "21/6/2023", "Agency", "850000", "A Ltd", "Service A"]
+            second = ["Awarded", "21/6/2023", "Agency", "562500", "B Ltd", "Service B"]
+            legacy = [first[:4], second[:4]]
+            rows = [first, second]
+            swapped = [first[:3] + [second[3]] + first[4:], second[:3] + [first[3]] + second[4:]]
+            for values, expected in ((legacy, 1), (rows, 1), (rows[::-1], 0), (swapped, 1), (rows, 1),
+                                     ([first, second[:4] + ["C Ltd", "Service B"]], 1),
+                                     ([first, second[:4] + ["C Ltd", "Service C"]], 1),
+                                     ([first, second[:4] + [None, None]], 1)):
+                item["id"] = "gebiz:tender:1." + gebiz_snapshot(values)
+                self.assertEqual(ingest(db, snapshot)[0], expected)
+            item["id"] = "gebiz:tender:1." + gebiz_snapshot(legacy)
+            with self.assertRaises(ValueError):
+                ingest(db, snapshot)
+            events = [gebiz_event(row["id"].split(":")[-1]) for row in read_archive(db, 10)["items"]]
+            self.assertEqual(len(events), 7)
+            self.assertEqual(max(e["sequence"] for e in events), 7)
+
     def test_invalid_results(self):
         for rows in ([], [["A", None]] * 101, [[True, None]], [["A", ""]],
                      [["A", None], ["A", None, "B", "1"]], [["A", None, "B", "NaN"]]):
