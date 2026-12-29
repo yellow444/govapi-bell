@@ -198,6 +198,7 @@ LIBERIA_PROCUREMENT_FIELDS = ("buyer", "procurement_method", "procurement_method
                               "has_enquiries", "award_period")
 LIBERIA_SCOPE_FIELDS = ("description", "main_procurement_category", "submission_method",
                         "eligibility_criteria", "items")
+LIBERIA_BUDGET_FIELDS = ("project_id", "budget")
 
 
 def _liberia_scope(terms):
@@ -233,8 +234,15 @@ def _liberia_scope(terms):
 def liberia_terms_key(terms):
     base = {"value", "enquiry_period", "number_of_tenderers", "tenderers"}
     procurement = base.union(LIBERIA_PROCUREMENT_FIELDS)
-    if not isinstance(terms, dict) or set(terms) not in (base, procurement, procurement.union(LIBERIA_SCOPE_FIELDS)):
+    scope = procurement.union(LIBERIA_SCOPE_FIELDS)
+    if not isinstance(terms, dict) or set(terms) not in (base, procurement, scope, scope.union(LIBERIA_BUDGET_FIELDS)):
         raise ValueError("Invalid PPCC tender terms.")
+    if "budget" in terms:
+        project = terms["project_id"]
+        if project is not None and (not isinstance(project, str) or not project.strip()):
+            raise ValueError("Invalid PPCC project ID.")
+        if terms["budget"] is not None:
+            _liberia_value(terms["budget"])
     extended = "items" in terms
     if extended:
         terms = {**terms, **_liberia_scope(terms)}
@@ -313,6 +321,12 @@ def liberia_tender_observation(value):
     terms = dict.fromkeys(("value", "enquiry_period", "number_of_tenderers", "tenderers"))
     if len(fields) == 7:
         terms = _liberia_decode(fields[6], liberia_terms_key)
+    if "budget" in terms:
+        budget, estimate = terms["budget"], terms["value"]
+        matches = None
+        if budget is not None and estimate is not None and budget["currency"] == estimate["currency"]:
+            matches = budget["amount"] == estimate["amount"]
+        terms["budget_matches_value"] = matches
     states = LIBERIA_TENDER_STATES + (LIBERIA_UNPUBLISHED,) if "items" in terms else LIBERIA_TENDER_STATES
     if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or status not in states:
         raise ValueError("Invalid PPCC tender identity or status.")
