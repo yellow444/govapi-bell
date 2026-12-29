@@ -718,6 +718,9 @@ def cm_changes(previous, current):
 
 SS_SOURCE = "South Sudan · PPDAA"
 SS_URL = "https://tenderportal.ppdaa.gov.ss/awarded-contracts"
+SS_PROVIDERS = "https://tenderportal.ppdaa.gov.ss/active-providers"
+SS_SUSPENDED = "https://tenderportal.ppdaa.gov.ss/suspended-providers"
+SS_REGISTRATION = r"(?:PPDAA/)?[A-Z0-9]+-[0-9]{1,12}(?: / [A-Z0-9]+)?"
 
 
 def ss_bid_observation(value):
@@ -744,6 +747,19 @@ def ss_observation(value):
         raise ValueError("Invalid PPDAA observation.")
     if value.startswith("bid|"):
         return ss_bid_observation(value)
+    if value.startswith("registration|"):
+        _, number, status, name, category, ceiling, valid_until = value.split("|")
+        if (len(number) > 64 or not re.fullmatch(SS_REGISTRATION, number)
+                or status not in ("Active", "Suspended", "Unlisted")
+                or (status == "Unlisted") != (not name)
+                or (status == "Unlisted" and any((category, ceiling, valid_until)))
+                or any(len(field) > 250 or ":" in field or field != " ".join(field.split())
+                       or not field.isprintable() for field in (name, category, ceiling))
+                or (valid_until and date.fromisoformat(valid_until).isoformat() != valid_until)):
+            raise ValueError("Invalid PPDAA registration.")
+        return {"registration_number": number, "status": status, "name": name or None,
+                "category": category or None, "eligibility_ceiling": ceiling or None,
+                "valid_until": valid_until or None}
     status, amount, currency, provider, awarded, signed = value.split("|")
     if (not re.fullmatch(r"[A-Za-z][A-Za-z -]{0,59}", status)
             or not re.fullmatch(r"(?:0|[1-9][0-9]{0,17})\.[0-9]{2}", amount)
@@ -1064,6 +1080,9 @@ def public_attribution(country, environment, items=()):
     if country == "lr" and environment == "prod" and items and all(
             item["id"].startswith("ppcc-tender:") for item in items):
         return {"source": LIBERIA_TENDER_SOURCE, "source_url": LIBERIA_ARCHIVE}
+    if country == "ss" and environment == "prod" and items and all(
+            item["id"].split(":")[-1].partition(".")[2].startswith("registration|") for item in items):
+        return {"source": SS_SOURCE, "source_url": SS_PROVIDERS}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("bid|") for item in items):
         return {"source": SS_SOURCE, "source_url": "https://tenderportal.ppdaa.gov.ss/"}

@@ -337,6 +337,14 @@ python bell.py --db /private/tender.sqlite --public-case cm --reference my-tende
 
 The first successful read records a baseline. Repeat the command to track new award decisions and changes to the supplier, corrected total in FCFA and publication date. A missing decision or failed check preserves the last valid snapshot. Load the export with Core's `--bell-feed` and read `/api/bell-archive?country=cm&reference=my-tender`.
 
+### South Sudan · PPDAA provider registrations
+
+Map a local `ss` alias in Core to an exact number such as `PPDAA/LC1-001`. Run the public case check
+with that alias in `prod`. Bell tracks status, name, category, eligibility ceiling and validity date.
+Core checks the [active](https://tenderportal.ppdaa.gov.ss/active-providers) and
+[suspended](https://tenderportal.ppdaa.gov.ss/suspended-providers) lists. `Unlisted` means neither
+list contained the number. Failed checks preserve the previous observation.
+
 ### South Sudan · PPDAA tender notices
 
 Use the same public case command below with a Core alias mapped to `bid|492|SS-MGCSW-580060-GO-RFQ`. The first observation records the stage, list deadline, detail date, any recognized PDF deadline and PDF SHA-256. Repeat the check with the same database to detect closure, deadline changes or replacement documents. Core compares the PDF time with the list and its date with the detail page. Older records lack the PDF deadline, so its first detection can reflect a reader upgrade.
