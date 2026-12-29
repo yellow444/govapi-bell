@@ -22,6 +22,20 @@ class LiberiaTenderTests(unittest.TestCase):
         event = liberia_tender_event("1." + prefix + baseline)
         self.assertIsNone(event["deadline"])
         self.assertEqual(event["items"], terms["items"])
+        self.assertNotIn("budget_matches_value", event)
+        snapshot = {"schema": 1, "country": "lr", "organization": "office", "environment": "prod",
+                    "case_binding": ("bid", hashlib.sha256(b"lr|264943").hexdigest())}
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "watch.sqlite"
+            extended = {**terms, "project_id": None, "budget": None}
+            for record in (terms, extended, extended):
+                snapshot["items"] = [{"id": "ppcc-tender:bid:1." + prefix + liberia_terms_key(record),
+                                      "subject": "bid · status not published", "received_at": "2026-12-26T00:00:00Z"}]
+                _, feed = ingest(db, snapshot)
+            self.assertEqual(len(feed["items"]), 2)
+            snapshot["items"][0]["id"] = "ppcc-tender:bid:1." + prefix + baseline
+            with self.assertRaises(ValueError):
+                ingest(db, snapshot)
         for items in ([], [item], [{**item, "description": "New"}]):
             self.assertNotEqual(baseline, liberia_terms_key({**terms, "items": items}))
         with self.assertRaises(ValueError):
