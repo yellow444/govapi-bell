@@ -7,6 +7,29 @@ from public_case_watch import ss_event
 
 
 class TenderTests(unittest.TestCase):
+    def test_procurement_changes_and_legacy_upgrade(self):
+        base = "bid|Current|2027-01-12T0600|2027-01-12|" + "a" * 64
+        details = "|details|Goods|Bidding|Women’s Project"
+        item = {"received_at": "2026-12-28T00:00:00+00:00", "subject": "tender · Current"}
+        snapshot = {"schema": 1, "country": "ss", "environment": "prod", "organization": "office",
+                    "case_binding": ("tender", "b" * 64), "items": [item]}
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            for suffix in ("", details, details.replace("Goods", "Works"), details,
+                           details.replace("Bidding", "Selection"), details,
+                           details.replace("Project", "Agency"), details):
+                item["id"] = "ppdaa:tender:1." + base + suffix
+                self.assertEqual(ingest(db, snapshot)[0], 1)
+                self.assertEqual(ingest(db, snapshot)[0], 0)
+            for bad in ("", "|details|Goods|Bidding|", "|details|Goods|Bidding"):
+                item["id"] = "ppdaa:tender:1." + base + bad
+                with self.assertRaises(ValueError):
+                    ingest(db, snapshot)
+            events = [ss_event(row["id"].split(":")[-1]) for row in read_archive(db, 10)["items"]]
+            self.assertEqual(len(events), 8)
+            self.assertIsNone(min(events, key=lambda x: x["sequence"])["procuring_entity"])
+            self.assertEqual(max(events, key=lambda x: x["sequence"])["procuring_entity"], "Women’s Project")
+
     def test_changes_and_failed_read(self):
         first = "bid|Current|2027-01-12T0600|2027-01-12|" + "a" * 64
         item = {"received_at": "2026-12-28T00:00:00+00:00"}

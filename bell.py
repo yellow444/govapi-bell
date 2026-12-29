@@ -1182,6 +1182,8 @@ def ingest(db, snapshot):
                     raise ValueError("The PPCC tender snapshot is missing procurement details.")
                 if scope[0] == "ss" and prior.keys() != saved.keys():
                     raise ValueError("The PPDAA observation type changed.")
+                if scope[0] == "ss" and prior.get("procurement_type") and not saved["procurement_type"]:
+                    raise ValueError("The PPDAA tender snapshot is missing procurement details.")
                 if scope[0] == "cm":
                     cm_changes(prior, saved)
                 sequence = prior["sequence"]
