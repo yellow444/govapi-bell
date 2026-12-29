@@ -1040,6 +1040,8 @@ def ingest(db, snapshot):
             previous = connection.execute("SELECT id FROM messages ORDER BY rowid DESC LIMIT 1").fetchone()
             if previous:
                 last = gebiz_event(previous[0].rsplit(":", 1)[1])
+                if "awarded_amt" in last["results"][0] and "awarded_amt" not in saved["results"][0]:
+                    raise ValueError("The GeBIZ snapshot is missing agency and award amounts.")
                 if saved["results"] == last["results"]:
                     items = []
                 else:
