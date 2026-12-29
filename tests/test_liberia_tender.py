@@ -8,6 +8,25 @@ from public_case_watch import liberia_awards_key, liberia_tender_event, liberia_
 
 
 class LiberiaTenderTests(unittest.TestCase):
+    def test_items_by_id_and_missing_deadline(self):
+        item = {"id": "N7710", "description": "Vehicles", "classification":
+                {"id": "N7710", "scheme": "ISIC", "description": "Rental", "uri": "https://example.org/isic"}}
+        terms = {"value": None, "enquiry_period": None, "number_of_tenderers": 0, "tenderers": None,
+                 "buyer": None, "procurement_method": None, "procurement_method_details": None,
+                 "has_enquiries": False, "award_period": None, "description": "Rental",
+                 "main_procurement_category": "services", "submission_method": ["written"],
+                 "eligibility_criteria": None, "items": [item, {**item, "id": "N7720"}]}
+        prefix = "264943|status not published||||" + liberia_awards_key([]) + "|"
+        baseline = liberia_terms_key(terms)
+        self.assertEqual(baseline, liberia_terms_key({**terms, "items": terms["items"][::-1]}))
+        event = liberia_tender_event("1." + prefix + baseline)
+        self.assertIsNone(event["deadline"])
+        self.assertEqual(event["items"], terms["items"])
+        for items in ([], [item], [{**item, "description": "New"}]):
+            self.assertNotEqual(baseline, liberia_terms_key({**terms, "items": items}))
+        with self.assertRaises(ValueError):
+            liberia_terms_key({**terms, "items": [item, item]})
+
     def test_tender_terms_history(self):
         snapshot = {"schema": 1, "country": "lr", "organization": "office", "environment": "prod",
                     "case_binding": ("bid", hashlib.sha256(b"lr|49327").hexdigest())}
