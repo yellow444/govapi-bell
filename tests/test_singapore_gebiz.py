@@ -38,7 +38,30 @@ class GeBIZTests(TestCase):
             with self.assertRaises(ValueError):
                 ingest(invoice_db, snapshot)
 
+    def test_agency_and_amount_changes(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            item = {"subject": "tender · " + GEBIZ_STATE, "received_at": "2026-03-30T00:00:00+00:00"}
+            snapshot = {"schema": 1, "country": "sg", "environment": "prod", "organization": "office",
+                        "case_binding": ("tender", "a" * 64), "items": [item]}
+            pair = ["Awarded by Items", "21/6/2023"]
+            legacy = [pair, pair]
+            rows = [pair + ["Agency", "850000"], pair + ["Agency", "562500"]]
+            for values, expected in ((legacy, 1), (rows, 1), (rows[::-1], 0),
+                                     ([rows[0], pair + ["Agency", "0"]], 1),
+                                     ([rows[0], pair + ["Other", "0"]], 1), (rows, 1)):
+                item["id"] = "gebiz:tender:1." + gebiz_snapshot(values)
+                self.assertEqual(ingest(db, snapshot)[0], expected)
+            item["id"] = "gebiz:tender:1." + gebiz_snapshot(legacy)
+            with self.assertRaises(ValueError):
+                ingest(db, snapshot)
+            events = [gebiz_event(row["id"].split(":")[-1]) for row in read_archive(db, 10)["items"]]
+            events.sort(key=lambda event: event["sequence"])
+            self.assertNotIn("agency", events[0]["results"][0])
+            self.assertEqual([r["awarded_amt"] for r in events[1]["results"]], ["562500", "850000"])
+
     def test_invalid_results(self):
-        for rows in ([], [["A", None]] * 101, [[True, None]], [["A", ""]]):
+        for rows in ([], [["A", None]] * 101, [[True, None]], [["A", ""]],
+                     [["A", None], ["A", None, "B", "1"]], [["A", None, "B", "NaN"]]):
             with self.assertRaises(ValueError):
                 gebiz_snapshot(rows)

@@ -941,30 +941,49 @@ GEBIZ_SOURCE = "Ministry of Finance · Government Procurement via GeBIZ"
 GEBIZ_URL = "https://data.gov.sg/datasets/d_acde1106003906a75c3fa052592f2fcb/view"
 
 
+def gebiz_amount(value):
+    """Keep exact decimal amounts and ignore formatting-only changes."""
+    if value is None or value == "":
+        return None
+    if type(value) not in (int, float, str) or not re.fullmatch(r"[0-9]{1,30}(?:\.[0-9]{1,20})?", str(value)):
+        raise ValueError("Invalid GeBIZ award amount.")
+    whole, _, fraction = str(value).partition(".")
+    fraction = fraction.rstrip("0")
+    return str(int(whole)) + ("." + fraction if fraction else "")
+
+
 def gebiz_snapshot(rows):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise ValueError("Expected complete GeBIZ results.")
+    width = len(rows[0]) if isinstance(rows[0], list) else 0
     for row in rows:
-        if not isinstance(row, list) or len(row) != 2:
-            raise ValueError("Invalid GeBIZ result pair.")
+        if not isinstance(row, list) or width not in (2, 4) or len(row) != width:
+            raise ValueError("Invalid GeBIZ result row.")
+        if width == 4 and gebiz_amount(row[3]) != row[3]:
+            raise ValueError("Expected a canonical GeBIZ award amount.")
         for field in row:
             if field is not None and (not isinstance(field, str) or not field or
                                       len(field) > 500 or not field.isprintable()):
                 raise ValueError("Invalid GeBIZ result field.")
-    ordered = sorted(rows, key=lambda row: (row[0] or "", row[1] or ""))
+    ordered = sorted(rows, key=lambda row: tuple(field or "" for field in row))
     raw = json.dumps(ordered, ensure_ascii=False, separators=(",", ":")).encode()
     return urlsafe_b64encode(raw).decode().rstrip("=")
 
 
 def gebiz_event(value):
     sequence, _, payload = value.partition(".")
-    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,535000}", payload):
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence) or not re.fullmatch(r"[A-Za-z0-9_-]{1,835000}", payload):
         raise ValueError("Invalid GeBIZ event.")
     rows = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode())
     if gebiz_snapshot(rows) != payload:
         raise ValueError("Invalid GeBIZ snapshot.")
-    return {"sequence": int(sequence), "status": GEBIZ_STATE, "record_count": len(rows),
-            "results": [{"tender_detail_status": label, "award_date": date} for label, date in rows]}
+    results = []
+    for row in rows:
+        result = {"tender_detail_status": row[0], "award_date": row[1]}
+        if len(row) == 4:
+            result.update(agency=row[2], awarded_amt=row[3], currency="SGD")
+        results.append(result)
+    return {"sequence": int(sequence), "status": GEBIZ_STATE, "record_count": len(rows), "results": results}
 
 
 GW_SOURCE = "Guinea-Bissau · DGCP"
