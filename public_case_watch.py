@@ -167,6 +167,7 @@ LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracti
 LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
 LIBERIA_UNPUBLISHED = "status not published"
 LIBERIA_SUPPLIER = "PPCC supplier awards"
+LIBERIA_BUYER = "PPCC buyer tenders"
 
 
 def _liberia_value(value):
@@ -304,6 +305,63 @@ def _liberia_awards(awards):
             raise ValueError("Missing PPCC award suppliers.")
         records[key] = {**award, "suppliers": _liberia_parties(suppliers)}
     return [records[key] for key in sorted(records)]
+
+
+def liberia_buyer_filters(query):
+    match = re.fullmatch(r"buyer:([0-9]{1,20})(?:\?([^?]+))?", query)
+    if not match:
+        raise ValueError("Invalid PPCC buyer query.")
+    filters = {"buyer_id": match[1]}
+    for part in match[2].split("&") if match[2] else []:
+        key, _, value = part.partition("=")
+        if key in filters or key not in ("status", "category", "from", "to"):
+            raise ValueError("Invalid or repeated PPCC filter.")
+        if key == "status" and value not in LIBERIA_TENDER_STATES:
+            raise ValueError("Invalid PPCC status.")
+        if key == "category" and value not in ("goods", "services", "works"):
+            raise ValueError("Invalid PPCC category.")
+        if key in ("from", "to") and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("Expected YYYY-MM-DD.")
+        filters[key] = value
+    if filters.get("from", "") > filters.get("to", "9999-12-31"):
+        raise ValueError("Invalid PPCC deadline range.")
+    return filters
+
+
+def liberia_deadline_matches(filters, deadline):
+    if deadline is None:
+        return "from" not in filters and "to" not in filters
+    liberia_award_times(deadline, deadline)
+    return filters.get("from", "") <= deadline[:10] <= filters.get("to", "9999-12-31")
+
+
+def liberia_buyer_key(snapshot):
+    if not isinstance(snapshot, dict) or set(snapshot) != {"query", "deadlines"}:
+        raise ValueError("Invalid PPCC buyer snapshot.")
+    filters = liberia_buyer_filters(snapshot["query"])
+    deadlines = snapshot["deadlines"]
+    if not isinstance(deadlines, dict):
+        raise ValueError("Invalid PPCC deadlines.")
+    for number, deadline in deadlines.items():
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", number) or not liberia_deadline_matches(filters, deadline):
+            raise ValueError("Invalid PPCC tender or deadline.")
+    token = _liberia_token(snapshot)
+    if len(token) > 16000:
+        raise ValueError("PPCC buyer snapshot too large.")
+    return token
+
+
+def liberia_buyer_observation(value):
+    if not isinstance(value, str) or len(value) > 16000:
+        raise ValueError("Invalid PPCC buyer observation.")
+    return {"status": LIBERIA_BUYER, **_liberia_decode(value, liberia_buyer_key)}
+
+
+def liberia_buyer_event(value):
+    sequence, details = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid PPCC buyer sequence.")
+    return {"sequence": int(sequence), **liberia_buyer_observation(details)}
 
 
 def liberia_supplier_key(history):
@@ -1186,7 +1244,7 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 def public_attribution(country, environment, items=()):
     if country == "lr" and environment == "prod" and items and all(
-            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:")) for item in items):
+            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:", "ppcc-buyer:")) for item in items):
         return {"source": LIBERIA_TENDER_SOURCE, "source_url": LIBERIA_ARCHIVE}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("registration|") for item in items):
@@ -1241,7 +1299,7 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD, LIBERIA_SUPPLIER, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
+    "lr": (LIBERIA_AWARD, LIBERIA_SUPPLIER, LIBERIA_BUYER, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
