@@ -8,7 +8,7 @@ from public_case_watch import BA_STATES, ba_event
 
 class BosniaProcurementTests(unittest.TestCase):
     def test_changes_and_reversions(self):
-        for kind in BA_STATES:
+        for kind in ("award", "termination", "contract"):
             details = "47866.2053311.246" if kind == "contract" else "1-2-3-4/26.123"
             original = f"{kind}.27.20261222T2300000000000Z.20261225T1433048642124Z.{details}"
             changed = original.replace("8642124Z", "8642125Z")
@@ -29,3 +29,26 @@ class BosniaProcurementTests(unittest.TestCase):
                 self.assertEqual(feed["case_binding"], ["record", "a" * 64])
                 self.assertEqual(sorted(ba_event(row["id"].split(":")[-1])["sequence"]
                                         for row in feed["items"]), [1, 2, 3, 4])
+
+    def test_procedure_changes(self):
+        stamp = "20261222T2300000000000Z"
+        original = f"procedure.27.Announced.{stamp}.27.{stamp}.{stamp}"
+        award = f".award.12.1-2-3/26.{stamp}.{stamp}"
+        snapshot = {"schema": 1, "country": "ba", "environment": "prod", "organization": "office",
+                    "case_binding": ("record", "a" * 64), "items": [
+                        {"received_at": "2026-12-26T00:00:00+00:00", "subject": "record · " + BA_STATES["procedure"]}]}
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            changes = [original, original.replace("Announced", "Completed"),
+                       original.replace(f".27.{stamp}.{stamp}", f".27._.{stamp}"),
+                       original.rsplit(".", 1)[0] + "._", original + award,
+                       original + award.replace("1-2-3", "1-2-4"), original]
+            for value in changes:
+                snapshot["items"][0]["id"] = f"ejn:record:1.{value}"
+                self.assertEqual(ingest(db, snapshot)[0], 1)
+                self.assertEqual(ingest(db, snapshot)[0], 0)
+            for bad in (original + award + award, original.replace(".27.", ".28.")):
+                snapshot["items"][0]["id"] = f"ejn:record:1.{bad}"
+                with self.assertRaises(ValueError):
+                    ingest(db, snapshot)
+            self.assertEqual(len(read_archive(db, 10)["items"]), len(changes))

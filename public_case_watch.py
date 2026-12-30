@@ -1050,7 +1050,7 @@ def check_cnmp_identity(previous, current):
 
 
 BA_STATES = {"award": "Award notice published", "termination": "Termination notice published",
-             "contract": "Lot contract recorded"}
+             "contract": "Lot contract recorded", "procedure": "Procedure published"}
 BA_SOURCE = "Bosnia and Herzegovina · Public Procurement Agency"
 BA_URL = "https://open.ejn.gov.ba/docs/index.html"
 
@@ -1063,12 +1063,39 @@ def ba_timestamp(value):
     return stamp.isoformat() + "." + match[2] + "Z"
 
 
+def ba_procedure(value):
+    _, record, stage, updated, notice, deadline, opening, *fields = value.split(".")
+    if (stage not in ("Draft", "Announced", "PostAnnounced", "Completed")
+            or not re.fullmatch(r"[1-9][0-9]{0,9}", notice) or len(fields) % 5 or len(fields) > 1000):
+        raise ValueError("Invalid e-Nabavke procedure.")
+    outcomes = []
+    previous = None
+    for offset in range(0, len(fields), 5):
+        kind, identifier, number, announced, modified = fields[offset:offset + 5]
+        if kind not in ("award", "termination"):
+            raise ValueError("Invalid e-Nabavke outcome.")
+        outcome = ba_observation(".".join((kind, identifier, announced, modified, number, record)))
+        key = (kind, int(identifier))
+        if previous is not None and key <= previous:
+            raise ValueError("Duplicate or unordered e-Nabavke outcome.")
+        previous = key
+        outcomes.append({"kind": kind, **outcome})
+    return {"status": BA_STATES["procedure"], "record_id": record, "procedure_id": record,
+            "procedure_status": stage, "last_updated": ba_timestamp(updated),
+            "procurement_notice_id": notice,
+            "submission_deadline": ba_timestamp(deadline) if deadline != "_" else None,
+            "bid_opening": ba_timestamp(opening) if opening != "_" else None,
+            "outcome_notices": outcomes}
+
+
 def ba_observation(value):
     if not isinstance(value, str):
         raise ValueError("Invalid e-Nabavke observation.")
     kind, record, stamp, updated, *details = value.split(".")
     if kind not in BA_STATES or not re.fullmatch(r"[1-9][0-9]{0,9}", record):
         raise ValueError("Invalid e-Nabavke record.")
+    if kind == "procedure":
+        return ba_procedure(value)
     result = {"status": BA_STATES[kind], "record_id": record, "last_updated": ba_timestamp(updated)}
     if kind == "contract":
         authority, supplier, amount = details
