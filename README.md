@@ -64,6 +64,8 @@ For Liberia buyer searches, upgrade Bell before Core. Map an alias to `buyer:100
 
 For a Liberia PPCC decision, upgrade Bell before Core. Map an alias to `award:1670` in Core and poll the alias with `--public-case lr` using a dedicated database. Bell records the first observation and tracks changes to the amount, currency, status and description. It rejects a decision that moves to another tender.
 
+For Liberia buyer awards, upgrade Bell before Core. Map an alias to `buyer-awards:1005` in Core and poll the alias with `--public-case lr` using a dedicated database. Bell records the first set of decisions from the 2026 archive and tracks new awards and changes to suppliers, amounts, currencies, dates and statuses by award ID. Repeated polls of the same set produce no duplicate notifications.
+
 For Liberia supplier history, upgrade Bell before Core. Map an alias to `supplier:1195` in Core and poll the alias with `--public-case lr` using a dedicated database. Bell records the first set of awards from the 2026 archive and tracks additions, removals and changes to amounts, currencies, statuses, dates and suppliers by tender and award ID. Repeated polls of the same set produce no duplicate notifications.
 
 For Liberia, upgrade Bell before Core. Bell observes the project ID, budget and tender estimate. It records amount and currency changes and tracks whether the two amounts match. The comparison is null if a value is missing or the currencies differ. The first snapshot with project fields establishes their baseline.

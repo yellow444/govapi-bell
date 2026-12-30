@@ -441,6 +441,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             from public_case_watch import LIBERIA_BUYER, liberia_buyer_observation
             from public_case_watch import LIBERIA_DECISION, liberia_decision_observation
             from public_case_watch import LIBERIA_SUPPLIER, liberia_supplier_observation
+            from public_case_watch import LIBERIA_BUYER_AWARDS, liberia_buyer_awards_observation
 
             value = status.get("observation")
             source, parse = {"ss": ("ppdaa", ss_observation), "cm": ("armp", cm_observation),
@@ -451,6 +452,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
                 source, parse = "ppcc-decision", liberia_decision_observation
             if country == "lr" and code == status_code(LIBERIA_SUPPLIER):
                 source, parse = "ppcc-supplier", liberia_supplier_observation
+            if country == "lr" and code == status_code(LIBERIA_BUYER_AWARDS):
+                source, parse = "ppcc-buyer-awards", liberia_buyer_awards_observation
             observation = parse(value)
             if source == "ppcc-decision" and binding != hashlib.sha256(f"lr|award:{observation['award_id']}".encode()).hexdigest():
                 raise ValueError("The PPCC decision does not match the binding.")
@@ -1161,8 +1164,10 @@ def ingest(db, snapshot):
         lr_tender = scope[0] == "lr" and items and items[0][0].startswith("ppcc-tender:")
         lr_supplier = scope[0] == "lr" and items and items[0][0].startswith("ppcc-supplier:")
         lr_buyer = scope[0] == "lr" and items and items[0][0].startswith("ppcc-buyer:")
+        lr_buyer_awards = scope[0] == "lr" and items and items[0][0].startswith("ppcc-buyer-awards:")
         lr_decision = scope[0] == "lr" and items and items[0][0].startswith("ppcc-decision:")
-        if scope[0] in ("gw", "ss", "cm") or lr_tender or lr_supplier or lr_buyer or lr_decision:
+        lr_history = lr_tender or lr_supplier or lr_buyer or lr_decision or lr_buyer_awards
+        if scope[0] in ("gw", "ss", "cm") or lr_history:
             from public_case_watch import cm_changes, cm_event, gw_event, ss_event, liberia_tender_event
 
             source, parse = {"ss": ("ppdaa", ss_event), "gw": ("dgcp", gw_event),
@@ -1177,6 +1182,9 @@ def ingest(db, snapshot):
             if lr_supplier:
                 from public_case_watch import liberia_supplier_event
                 source, parse = "ppcc-supplier", liberia_supplier_event
+            if lr_buyer_awards:
+                from public_case_watch import liberia_buyer_awards_event
+                source, parse = "ppcc-buyer-awards", liberia_buyer_awards_event
             if scope[2] != "prod" or len(items) != 1:
                 raise ValueError("Expected one public procurement observation.")
             key, subject, observed = items[0]
@@ -1192,6 +1200,8 @@ def ingest(db, snapshot):
                 raise ValueError("The PPCC buyer query does not match the binding.")
             if lr_supplier and binding[1] != hashlib.sha256(f"lr|supplier:{saved['supplier_id']}".encode()).hexdigest():
                 raise ValueError("The PPCC supplier does not match the binding.")
+            if lr_buyer_awards and binding[1] != hashlib.sha256(f"lr|buyer-awards:{saved['buyer_id']}".encode()).hexdigest():
+                raise ValueError("The PPCC buyer awards do not match the binding.")
             if lr_decision and binding[1] != hashlib.sha256(f"lr|award:{saved['award_id']}".encode()).hexdigest():
                 raise ValueError("The PPCC decision does not match the binding.")
             label = LIBERIA_DECISION if lr_decision else saved["status"]
@@ -1203,6 +1213,12 @@ def ingest(db, snapshot):
             if previous:
                 last = previous[0].rsplit(":", 1)[1]
                 prior = parse(last)
+                if lr_buyer_awards:
+                    tenders = {row["id"]: row["tender_id"] for row in saved["awards"]}
+                    for (message,) in connection.execute("SELECT id FROM messages"):
+                        for row in parse(message.rsplit(":", 1)[1])["awards"]:
+                            if row["id"] in tenders and tenders[row["id"]] != row["tender_id"]:
+                                raise ValueError("The PPCC decision changed tender.")
                 if lr_decision and prior["tender_id"] != saved["tender_id"]:
                     raise ValueError("The PPCC decision changed tender.")
                 if lr_tender and prior["tender_id"] != saved["tender_id"]:
@@ -1264,7 +1280,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
-        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case and not (lr_tender or lr_supplier or lr_buyer or lr_decision):
+        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case and not lr_history:
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1:
                 raise ValueError("Expected one matched result per observation.")

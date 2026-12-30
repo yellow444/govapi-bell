@@ -167,6 +167,7 @@ LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracti
 LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
 LIBERIA_UNPUBLISHED = "status not published"
 LIBERIA_SUPPLIER = "PPCC supplier awards"
+LIBERIA_BUYER_AWARDS = "PPCC buyer awards"
 LIBERIA_DECISION = "PPCC award decision"
 LIBERIA_BUYER = "PPCC buyer tenders"
 
@@ -366,28 +367,53 @@ def liberia_buyer_event(value):
 
 
 def liberia_supplier_key(history):
-    if not isinstance(history, dict) or set(history) != {"supplier_id", "awards"}:
-        raise ValueError("Invalid PPCC supplier history.")
-    supplier = history["supplier_id"]
-    if not isinstance(supplier, str) or not re.fullmatch(r"[0-9]{1,20}", supplier):
-        raise ValueError("Invalid PPCC supplier ID.")
+    return _liberia_history_key(history, "supplier_id")
+
+
+def liberia_buyer_awards_key(history):
+    return _liberia_history_key(history, "buyer_id")
+
+
+def _liberia_history_key(history, field):
+    if not isinstance(history, dict) or set(history) != {field, "awards"}:
+        raise ValueError("Invalid PPCC award history.")
+    party = history[field]
+    if not isinstance(party, str) or not re.fullmatch(r"[0-9]{1,20}", party):
+        raise ValueError("Invalid PPCC party ID.")
     groups = {}
     if not isinstance(history["awards"], list):
-        raise ValueError("Invalid PPCC supplier awards.")
+        raise ValueError("Invalid PPCC awards.")
     for row in history["awards"]:
         if not isinstance(row, dict):
-            raise ValueError("Invalid PPCC supplier award.")
+            raise ValueError("Invalid PPCC award.")
         tender = row.get("tender_id")
         if not isinstance(tender, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", tender):
             raise ValueError("Invalid PPCC tender ID.")
         groups.setdefault(tender, []).append({k: v for k, v in row.items() if k != "tender_id"})
     awards = []
+    seen = set()
     for tender in sorted(groups):
         for award in _liberia_awards(groups[tender]):
-            if not any(row["id"] == supplier for row in award["suppliers"]):
+            if field == "supplier_id" and not any(row["id"] == party for row in award["suppliers"]):
                 raise ValueError("PPCC supplier is absent from the award.")
+            if field == "buyer_id" and award["id"] in seen:
+                raise ValueError("Ambiguous PPCC award ID.")
+            seen.add(award["id"])
             awards.append({"tender_id": tender, **award})
-    return _liberia_token({"supplier_id": supplier, "awards": awards})
+    return _liberia_token({field: party, "awards": awards})
+
+
+def liberia_buyer_awards_observation(value):
+    if not isinstance(value, str) or len(value) > 16000:
+        raise ValueError("Invalid PPCC buyer awards observation.")
+    return {"status": LIBERIA_BUYER_AWARDS, **_liberia_decode(value, liberia_buyer_awards_key)}
+
+
+def liberia_buyer_awards_event(value):
+    sequence, details = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid PPCC buyer awards sequence.")
+    return {"sequence": int(sequence), **liberia_buyer_awards_observation(details)}
 
 
 def liberia_supplier_observation(value):
@@ -1276,7 +1302,8 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 def public_attribution(country, environment, items=()):
     if country == "lr" and environment == "prod" and items and all(
-            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:", "ppcc-buyer:", "ppcc-decision:")) for item in items):
+            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:", "ppcc-decision:", "ppcc-buyer:",
+                                   "ppcc-buyer-awards:")) for item in items):
         return {"source": LIBERIA_TENDER_SOURCE, "source_url": LIBERIA_ARCHIVE}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("registration|") for item in items):
@@ -1331,7 +1358,8 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD, LIBERIA_DECISION, LIBERIA_SUPPLIER, LIBERIA_BUYER, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
+    "lr": (LIBERIA_AWARD, LIBERIA_DECISION, LIBERIA_SUPPLIER, LIBERIA_BUYER, LIBERIA_BUYER_AWARDS,
+           *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
