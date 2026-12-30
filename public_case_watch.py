@@ -167,6 +167,7 @@ LIBERIA_TENDER_SOURCE = "Liberia PPCC · compiled releases in the Open Contracti
 LIBERIA_TENDER_STATES = ("planned", "active", "cancelled", "unsuccessful", "complete", "withdrawn")
 LIBERIA_UNPUBLISHED = "status not published"
 LIBERIA_SUPPLIER = "PPCC supplier awards"
+LIBERIA_DECISION = "PPCC award decision"
 LIBERIA_BUYER = "PPCC buyer tenders"
 
 
@@ -400,6 +401,37 @@ def liberia_supplier_event(value):
     if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
         raise ValueError("Invalid PPCC supplier sequence.")
     return {"sequence": int(sequence), **liberia_supplier_observation(details)}
+
+
+def liberia_decision_key(decision):
+    if not isinstance(decision, dict) or set(decision) != {"tender_id", "award_id", "value", "status", "description"}:
+        raise ValueError("Invalid PPCC decision.")
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", decision["tender_id"]) or not re.fullmatch(r"[0-9]{1,20}", decision["award_id"]):
+        raise ValueError("Invalid PPCC decision identifiers.")
+    if decision["status"] not in ("pending", "active", "cancelled", "unsuccessful"):
+        raise ValueError("Invalid PPCC award status.")
+    _liberia_value(decision["value"])
+    description = decision["description"]
+    if description is not None and (not isinstance(description, str) or
+                                    any(not c.isprintable() and c not in "\r\n\t" for c in description)):
+        raise ValueError("Invalid PPCC description.")
+    token = _liberia_token(decision)
+    if len(token) > 16000:
+        raise ValueError("PPCC decision too large.")
+    return token
+
+
+def liberia_decision_observation(value):
+    if not isinstance(value, str) or len(value) > 16000:
+        raise ValueError("Invalid PPCC decision observation.")
+    return _liberia_decode(value, liberia_decision_key)
+
+
+def liberia_decision_event(value):
+    sequence, details = value.split(".", 1)
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", sequence):
+        raise ValueError("Invalid PPCC decision sequence.")
+    return {"sequence": int(sequence), **liberia_decision_observation(details)}
 
 
 def _liberia_decode(token, encode):
@@ -1244,7 +1276,7 @@ PUBLIC_SOURCES["mz"] = (MZ_SOURCE, MZ_URL)
 
 def public_attribution(country, environment, items=()):
     if country == "lr" and environment == "prod" and items and all(
-            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:", "ppcc-buyer:")) for item in items):
+            item["id"].startswith(("ppcc-tender:", "ppcc-supplier:", "ppcc-buyer:", "ppcc-decision:")) for item in items):
         return {"source": LIBERIA_TENDER_SOURCE, "source_url": LIBERIA_ARCHIVE}
     if country == "ss" and environment == "prod" and items and all(
             item["id"].split(":")[-1].partition(".")[2].startswith("registration|") for item in items):
@@ -1299,7 +1331,7 @@ PUBLIC_LABELS = {
     "tl": (TL_GRANT,),
     "sz": (SZ_NOTICE,),
     "uz": tuple(UZ_REISSUE.values()),
-    "lr": (LIBERIA_AWARD, LIBERIA_SUPPLIER, LIBERIA_BUYER, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
+    "lr": (LIBERIA_AWARD, LIBERIA_DECISION, LIBERIA_SUPPLIER, LIBERIA_BUYER, *LIBERIA_TENDER_STATES, LIBERIA_UNPUBLISHED),
     "li": tuple(LI_TRUST.values()),
     "kg": (KG_AWARD,),
     "bs": tuple(BS_STATES.values()),
