@@ -60,6 +60,8 @@ For [Liberia PPCC tenders](https://github.com/yellow444/govapi-core/blob/main/do
 
 Bell also compares the tender description, category, submission methods, eligibility criteria and items by ID. It ignores order changes and records additions, removals and revisions to item descriptions or classifications. The first observation with these fields establishes their baseline. Missing deadlines, estimates and enquiry periods stay null. Upgrade Core and Bell together.
 
+For Liberia buyer searches, upgrade Bell before Core. Map an alias to `buyer:1005` or `buyer:1005?status=active&category=goods&from=2026-07-01&to=2026-12-31` in Core. Poll it with `--public-case lr` and a dedicated database. Bell binds the full query, records the first result and tracks new matches, departures and changes to submission deadlines by tender ID. An unchanged result produces no duplicate notification.
+
 For Liberia supplier history, upgrade Bell before Core. Map an alias to `supplier:1195` in Core and poll the alias with `--public-case lr` using a dedicated database. Bell records the first set of awards from the 2026 archive and tracks additions, removals and changes to amounts, currencies, statuses, dates and suppliers by tender and award ID. Repeated polls of the same set produce no duplicate notifications.
 
 For Liberia, upgrade Bell before Core. Bell observes the project ID, budget and tender estimate. It records amount and currency changes and tracks whether the two amounts match. The comparison is null if a value is missing or the currencies differ. The first snapshot with project fields establishes their baseline.
