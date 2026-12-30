@@ -1129,6 +1129,22 @@ HK_DECISIONS = (
 
 
 DATED_SOURCES = {"bn": "judiciary", "sm": "upte", "hk": "tpb", "jm": "gojep"}
+SEQUENCED_SOURCES = {**DATED_SOURCES, "lu": "petition"}
+LU_STAGES = {
+    "Collecte des signatures": "Collecting signatures",
+    "Seuil non atteint": "Threshold not reached",
+    "Vérification des signatures": "Verifying signatures",
+    "Pétition discutée en débat public": "Discussed in public debate",
+}
+
+
+def sequenced_event(country, value):
+    if country != "lu":
+        return dated_event(country, value)
+    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)", value)
+    if not match or match[2] not in PUBLIC_STATES[country]:
+        raise ValueError("Invalid Luxembourg petition observation.")
+    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]]}
 
 
 def hk_event(value):
@@ -1319,6 +1335,7 @@ PUBLIC_SOURCES = {"cm": (CM_SOURCE, CM_URL), "ss": (SS_SOURCE, SS_URL), "dj": ("
 
 
 PUBLIC_SOURCES["bn"] = ("Brunei Judiciary · Court of Appeal", "https://www.judiciary.gov.bn/category/court-of-appeal-bn/")
+PUBLIC_SOURCES["lu"] = ("Luxembourg Chamber of Deputies · Public petitions", "https://www.petitiounen.lu/fr/")
 PUBLIC_SOURCES["sm"] = ("UPTE · Espropri", "https://www.gov.sm/pub2/GovSM/Dipartimenti/Dipartimento-Territorio-e-Ambiente/"
                         "Ufficio-Pianificazione-Territoriale-e-per-l-Edilizia/Espropri.html")
 PUBLIC_SOURCES["jm"] = ("GoJEP · Contract Award Notices", "https://www.gojep.gov.jm/epps/viewCaNotices.do")
@@ -1360,6 +1377,7 @@ PUBLIC_LABELS = {
     "sm": ("State Congress resolution listed in land-acquisition register",),
     "jm": ("Contract award notice published",),
     "hk": HK_DECISIONS,
+    "lu": tuple(LU_STAGES.values()),
     "be": BE_STATES,
     "mz": (MZ_STATE,),
     "gw": tuple(GW_STATES.values()),
