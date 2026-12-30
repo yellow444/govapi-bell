@@ -60,6 +60,8 @@ For [Liberia PPCC tenders](https://github.com/yellow444/govapi-core/blob/main/do
 
 Bell also compares the tender description, category, submission methods, eligibility criteria and items by ID. It ignores order changes and records additions, removals and revisions to item descriptions or classifications. The first observation with these fields establishes their baseline. Missing deadlines, estimates and enquiry periods stay null. Upgrade Core and Bell together.
 
+For Liberia supplier history, upgrade Bell before Core. Map an alias to `supplier:1195` in Core and poll the alias with `--public-case lr` using a dedicated database. Bell records the first set of awards from the 2026 archive and tracks additions, removals and changes to amounts, currencies, statuses, dates and suppliers by tender and award ID. Repeated polls of the same set produce no duplicate notifications.
+
 For Liberia, upgrade Bell before Core. Bell observes the project ID, budget and tender estimate. It records amount and currency changes and tracks whether the two amounts match. The comparison is null if a value is missing or the currencies differ. The first snapshot with project fields establishes their baseline.
 
 In Liberia and Kyrgyzstan, Bell preserves the award date, the publication or compilation date, and the time the organization first saw the selected record. In the Bahamas, Bell observes an institution's entry in one dated supervisory register, including the liquidation annotation where the Central Bank prints it. [Follow a supplier award](https://github.com/yellow444/govapi-core/blob/main/docs/countries/FOLLOW_A_SUPPLIER_AWARD.md) · [Bahamas register](https://github.com/yellow444/govapi-core/blob/main/docs/countries/bs/README.md)

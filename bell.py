@@ -438,10 +438,13 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             raise ValueError("Core returned an unrecognized public observation.")
         if country in ("ss", "cm") or country == "lr" and "observation" in status:
             from public_case_watch import cm_observation, ss_observation, liberia_tender_observation, status_code
+            from public_case_watch import LIBERIA_SUPPLIER, liberia_supplier_observation
 
             value = status.get("observation")
             source, parse = {"ss": ("ppdaa", ss_observation), "cm": ("armp", cm_observation),
                              "lr": ("ppcc-tender", liberia_tender_observation)}[country]
+            if country == "lr" and code == status_code(LIBERIA_SUPPLIER):
+                source, parse = "ppcc-supplier", liberia_supplier_observation
             observation = parse(value)
             if status_code(observation["status"]) != code:
                 raise ValueError("The status differs from the procurement details.")
@@ -1147,12 +1150,16 @@ def ingest(db, snapshot):
                     payload = event.partition(".")[2]
                     items = [(f"{prefix}:{last['sequence'] + 1}.{payload}", subject, observed)]
         lr_tender = scope[0] == "lr" and items and items[0][0].startswith("ppcc-tender:")
-        if scope[0] in ("gw", "ss", "cm") or lr_tender:
+        lr_supplier = scope[0] == "lr" and items and items[0][0].startswith("ppcc-supplier:")
+        if scope[0] in ("gw", "ss", "cm") or lr_tender or lr_supplier:
             from public_case_watch import cm_changes, cm_event, gw_event, ss_event, liberia_tender_event
 
             source, parse = {"ss": ("ppdaa", ss_event), "gw": ("dgcp", gw_event),
                              "cm": ("armp", cm_event), "lr": ("ppcc-tender", liberia_tender_event)}[scope[0]]
 
+            if lr_supplier:
+                from public_case_watch import liberia_supplier_event
+                source, parse = "ppcc-supplier", liberia_supplier_event
             if scope[2] != "prod" or len(items) != 1:
                 raise ValueError("Expected one public procurement observation.")
             key, subject, observed = items[0]
@@ -1164,6 +1171,8 @@ def ingest(db, snapshot):
                     raise ValueError("The PPDAA registration does not match the binding.")
             if lr_tender and binding[1] != hashlib.sha256(f"lr|{saved['tender_id']}".encode()).hexdigest():
                 raise ValueError("The PPCC tender does not match the binding.")
+            if lr_supplier and binding[1] != hashlib.sha256(f"lr|supplier:{saved['supplier_id']}".encode()).hexdigest():
+                raise ValueError("The PPCC supplier does not match the binding.")
             if (prefix != f"{source}:{alias}" or saved["sequence"] != 1
                     or subject != f"{alias} · {saved['status']}"):
                 raise ValueError("Invalid procurement snapshot.")
@@ -1231,7 +1240,7 @@ def ingest(db, snapshot):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) > 1 or known and (not items or known[0] != items[0][0]):
                 raise ValueError("A terminal EIS invoice result changed. Reconcile it with the Bureau.")
-        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case and not lr_tender:
+        if scope[0] in ("sl", *WIPO_CASES, "by", "bf", "gd", "ir", "ls", "sn", "tl", "mh", "sz", "bs", "kg", "lc", "li", "lr", "xk", "uz", "az", "sc") and single_case and not (lr_tender or lr_supplier):
             known = connection.execute("SELECT id FROM messages LIMIT 1").fetchone()
             if len(items) != 1:
                 raise ValueError("Expected one matched result per observation.")
