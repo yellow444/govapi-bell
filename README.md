@@ -268,6 +268,8 @@ python bell.py --public-case ba --reference my-termination --organization office
 
 The first read records a baseline. Repeat the command to compare the record fields and the full update timestamp. A return to an earlier value creates a new observation. An unsuccessful read leaves the existing archive intact.
 
+For a procedure, map `my-procedure` to `procedure:2797208` in Core and use that alias with its own database and export. Bell tracks the source status, submission deadline, bid opening and the full set of award and termination notices. Each observation retains both kinds when present, as for `procedure:2767307`. Reordering the notices alone adds no observation.
+
 
 ### Brunei Court of Appeal
 
