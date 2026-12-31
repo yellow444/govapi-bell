@@ -1059,6 +1059,8 @@ def ingest(db, snapshot):
             previous = connection.execute("SELECT id FROM messages ORDER BY rowid DESC LIMIT 1").fetchone()
             if previous:
                 last = gebiz_event(previous[0].rsplit(":", 1)[1])
+                if ("row_id" in last["results"][0]) != ("row_id" in saved["results"][0]):
+                    raise ValueError("GeBIZ filter and tender histories cannot be mixed.")
                 if last["results"][0].keys() - saved["results"][0].keys():
                     raise ValueError("The GeBIZ snapshot is missing previously tracked fields.")
                 if saved["results"] == last["results"]:

@@ -1268,9 +1268,15 @@ def gebiz_snapshot(rows):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100:
         raise ValueError("Expected complete GeBIZ results.")
     width = len(rows[0]) if isinstance(rows[0], list) else 0
+    ids = set()
     for row in rows:
-        if not isinstance(row, list) or width not in (2, 4, 6) or len(row) != width:
+        if not isinstance(row, list) or width not in (2, 4, 6, 8) or len(row) != width:
             raise ValueError("Invalid GeBIZ result row.")
+        if width == 8:
+            if (not row[6] or not isinstance(row[7], str)
+                    or not re.fullmatch(r"[1-9][0-9]*", row[7]) or row[7] in ids):
+                raise ValueError("Invalid GeBIZ row identity.")
+            ids.add(row[7])
         if width >= 4 and gebiz_amount(row[3]) != row[3]:
             raise ValueError("Expected a canonical GeBIZ award amount.")
         for field in row:
@@ -1294,8 +1300,10 @@ def gebiz_event(value):
         result = {"tender_detail_status": row[0], "award_date": row[1]}
         if len(row) >= 4:
             result.update(agency=row[2], awarded_amt=row[3], currency="SGD")
-        if len(row) == 6:
+        if len(row) >= 6:
             result.update(supplier_name=row[4], tender_description=row[5])
+        if len(row) == 8:
+            result.update(tender_no=row[6], row_id=row[7])
         results.append(result)
     return {"sequence": int(sequence), "status": GEBIZ_STATE, "record_count": len(rows), "results": results}
 
