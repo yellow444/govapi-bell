@@ -240,7 +240,7 @@ A supplier can retain the first local observation of a medium-value award in Kir
 
 ### Nicaragua · La Gaceta
 
-Configure a local notice alias using the [Core guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ni/LA_GACETA.md). Run the following command once for a baseline and repeat it to check the publication status, issue, publication date and errata.
+Configure a local notice alias using the [Core guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ni/LA_GACETA.md). Run the following command once for a baseline and repeat it to track intake date, procedure type, publication status, issue, publication date and errata. Bell records changes to the linked edition and discrepancies in the issue or date, including their resolution. Existing archives remain readable.
 
 ```sh
 python bell.py --db /private/notice.sqlite --public-case ni --reference my-notice --organization office --environment prod --output /private/notice.json
