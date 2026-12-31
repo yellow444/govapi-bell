@@ -260,7 +260,7 @@ Repeat the command to compare the procurement status and each lot's supplier, am
 
 ### Luxembourg · public petitions
 
-Configure `{"lu":{"my-petition":"live:3587"}}` in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/lu/README.md). Use one archive per petition. Bell records the initial stage and changes to its label, including changes within the same numbered step.
+Configure `{"lu":{"my-petition":"live:3587"}}` in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/lu/README.md). Use one archive per petition. Bell records the initial observation and changes to the stage, filing date, collection start, electronic signature count, valid signature count or threshold. An unpublished count is distinct from zero. Existing stage-only archives remain readable.
 
 ```sh
 python bell.py --public-case lu --reference my-petition --organization office --environment prod --db /private/petition.sqlite --output /private/petition.json
