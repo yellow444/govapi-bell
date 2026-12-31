@@ -258,6 +258,14 @@ python bell.py --public-case dj --reference purchase --organization office --env
 
 Repeat the command to compare the procurement status and each lot's supplier, amount and award date. The first read records a baseline. A change or reversion creates one complete observation. Reordering lots has no effect. If a lot disappears, the card changes identity or Core cannot verify the results against the first three register pages, Bell keeps the previous history.
 
+### Luxembourg · public petitions
+
+Configure `{"lu":{"my-petition":"live:3587"}}` in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/lu/README.md). Use one archive per petition. Bell records the initial stage and changes to its label, including changes within the same numbered step.
+
+```sh
+python bell.py --public-case lu --reference my-petition --organization office --environment prod --db /private/petition.sqlite --output /private/petition.json
+```
+
 ### Bosnia and Herzegovina · e-Nabavke procurement
 
 Configure a fixed record ID in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/ba/README.md). Use a bare ID for an award notice, `termination:37310` for a termination notice or `contract:1039716` for a lot contract. Keep a separate archive per alias.
