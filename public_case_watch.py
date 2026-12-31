@@ -1339,19 +1339,46 @@ def gw_event(value):
 NI_SOURCE = "Nicaragua · La Gaceta"
 NI_URL = "https://www.lagaceta.gob.ni/Consultas"
 NI_STATES = {"Publicado": "Notice published (Publicado)"}
+NI_DETAILS = ("intake_date", "procedure_type", "edition_issue", "edition_date",
+              "issue_mismatch", "date_mismatch")
+
+
+def ni_publication(stage, issue, day, errata, intake, procedure, edition_issue, edition_date):
+    encoded = urlsafe_b64encode(procedure.encode()).decode().rstrip("=")
+    return ".".join((stage, issue, day, errata, intake, encoded, edition_issue, edition_date))
 
 
 def ni_observation(value):
     if not isinstance(value, str):
         raise ValueError("Invalid La Gaceta observation.")
-    stage, issue, day, errata = value.split(".")
+    parts = value.split(".")
+    if len(parts) not in (4, 8):
+        raise ValueError("Invalid La Gaceta observation.")
+    stage, issue, day, errata = parts[:4]
     if (stage not in NI_STATES or not re.fullmatch(r"[1-9][0-9]{0,7}", issue)
             or date.fromisoformat(day).isoformat() != day
             or not re.fullmatch(r"-|[1-9][0-9]{0,7}(?:/[0-9]{4}-[0-9]{2}-[0-9]{2})?", errata)):
         raise ValueError("Invalid La Gaceta observation.")
     if "/" in errata:
         date.fromisoformat(errata.split("/")[1])
-    return {"status": NI_STATES[stage], "issue": issue, "publication_date": day, "errata": errata}
+    result = {"status": NI_STATES[stage], "issue": issue, "publication_date": day, "errata": errata,
+              **dict.fromkeys(NI_DETAILS)}
+    if len(parts) == 4:
+        return result
+    intake, encoded, edition_issue, edition_date = parts[4:]
+    if (date.fromisoformat(intake).isoformat() != intake
+            or date.fromisoformat(edition_date).isoformat() != edition_date
+            or not re.fullmatch(r"[1-9][0-9]{0,7}", edition_issue)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,512}", encoded)):
+        raise ValueError("Invalid La Gaceta details.")
+    procedure = urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+    if (not procedure.isprintable() or " ".join(procedure.split()) != procedure
+            or ni_publication(stage, issue, day, errata, intake, procedure, edition_issue, edition_date) != value):
+        raise ValueError("Invalid La Gaceta procedure.")
+    result.update(intake_date=intake, procedure_type=procedure, edition_issue=edition_issue,
+                  edition_date=edition_date, issue_mismatch=issue != edition_issue,
+                  date_mismatch=day != edition_date)
+    return result
 
 
 def ni_event(value):
