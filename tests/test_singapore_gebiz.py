@@ -7,6 +7,22 @@ from public_case_watch import GEBIZ_STATE, gebiz_event, gebiz_snapshot
 
 
 class GeBIZTests(TestCase):
+    def test_filter_history(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            item = {"subject": "office · " + GEBIZ_STATE, "received_at": "2026-03-30T00:00:00+00:00"}
+            snapshot = {"schema": 1, "country": "sg", "environment": "prod", "organization": "office",
+                        "case_binding": ("office", "a" * 64), "items": [item]}
+            first = ["Awarded", None, "Agency", "1", "Supplier", "Service", "T1", "1"]
+            second = first[:-1] + ["2"]
+            updated = second[:3] + ["2"] + second[4:]
+            for rows, expected in (([first, second], 1), ([second, first], 0), ([first, updated], 1),
+                                   ([first, updated, first[:6] + ["T2", "3"]], 1), ([first, second], 1)):
+                item["id"] = "gebiz:office:1." + gebiz_snapshot(rows)
+                self.assertEqual(ingest(db, snapshot)[0], expected)
+            with self.assertRaises(ValueError):
+                gebiz_snapshot([first, first])
+
     def test_observations_and_invoice_isolation(self):
         with TemporaryDirectory() as directory:
             db = Path(directory) / "watch.sqlite"
