@@ -503,7 +503,9 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
             from public_case_watch import sequenced_event
 
             if country == "lu":
-                value = f"1.{code}"
+                from public_case_watch import petition_observation
+
+                value = "1." + petition_observation(code, status)
             elif country in ("sm", "bn"):
                 field = "decision_date" if country == "bn" else "publication_date"
                 value = f"1.{status.get(field)}.{status.get('pdf_sha256')}"

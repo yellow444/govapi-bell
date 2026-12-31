@@ -1138,13 +1138,44 @@ LU_STAGES = {
 }
 
 
+LU_FIELDS = ("filing_date", "collection_start", "electronic_signatures", "valid_signatures", "threshold")
+
+
+def petition_observation(code, details):
+    fields = [details[key] for key in LU_FIELDS]
+    value = ".".join([code, *("~" if field is None else str(field) for field in fields)])
+    parsed = sequenced_event("lu", "1." + value)
+    if any(type(parsed[key]) is not type(details[key]) or parsed[key] != details[key] for key in LU_FIELDS):
+        raise ValueError("Invalid petition details.")
+    return value
+
+
 def sequenced_event(country, value):
     if country != "lu":
         return dated_event(country, value)
-    match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)", value)
-    if not match or match[2] not in PUBLIC_STATES[country]:
+    parts = value.split(".")
+    if (len(parts) not in (2, 7) or not re.fullmatch(r"[1-9][0-9]{0,8}", parts[0])
+            or parts[1] not in PUBLIC_STATES[country]):
         raise ValueError("Invalid Luxembourg petition observation.")
-    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]]}
+    event = {"sequence": int(parts[0]), "status": PUBLIC_STATES[country][parts[1]],
+             **dict.fromkeys(LU_FIELDS)}
+    if len(parts) == 2:
+        return event
+    for key, raw in zip(LU_FIELDS[:2], parts[2:4]):
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw):
+            raise ValueError("Invalid petition date.")
+        event[key] = date.fromisoformat(raw).isoformat()
+    if event["collection_start"] < event["filing_date"]:
+        raise ValueError("Invalid petition timeline.")
+    for key, raw in zip(LU_FIELDS[2:], parts[4:]):
+        if raw == "~" and key != "threshold":
+            continue
+        if not re.fullmatch(r"0|[1-9][0-9]{0,8}", raw):
+            raise ValueError("Invalid signature count.")
+        event[key] = int(raw)
+    if not event["threshold"] or all(event[key] is None for key in LU_FIELDS[2:4]):
+        raise ValueError("Missing petition counts.")
+    return event
 
 
 def hk_event(value):
