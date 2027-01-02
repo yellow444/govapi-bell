@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bell import ingest, read_snapshot
+from bell import ingest, read_archive, read_snapshot
 from receipt_snapshot import snapshot
-from south_african_procurement_award import CODE, LABEL, LICENSE, POLICY, SOURCE
+from south_african_procurement_award import CODE, LABEL, LICENSE, POLICY, SOURCE, monthly_snapshot
 
 
 class SouthAfricanAward(unittest.TestCase):
@@ -22,6 +22,35 @@ class SouthAfricanAward(unittest.TestCase):
 
     def observe(self):
         return snapshot(self.config, "tracked", json.dumps(self.package))
+
+    def test_monthly_observations(self):
+        self.release["tender"] = {"id": "0" * 12}
+        receipt = self.observe()
+        self.package["Releases"].append(self.release)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "monthly.json"
+            db = path.with_suffix(".db")
+
+            def monthly():
+                path.write_text(json.dumps(self.package), encoding="utf-8")
+                return monthly_snapshot(path, "purchasing-team")
+
+            added, feed = ingest(db, monthly())
+            self.assertEqual(added, 2)
+            self.assertEqual(ingest(db, monthly()), (0, feed))
+            self.assertEqual(read_archive(db, 10), feed)
+            with self.assertRaises(ValueError):
+                ingest(db, receipt)
+            other = path.with_suffix(".sqlite")
+            ingest(other, receipt)
+            with self.assertRaises(ValueError):
+                ingest(other, monthly())
+            self.release["awards"].append({"id": "1"})
+            self.assertEqual(ingest(db, monthly())[0], 1)
+            self.package["Releases"].append({**self.release, "tender": {"id": "9"}})
+            with self.assertRaises(ValueError):
+                monthly()
+            self.assertEqual(len(read_archive(db, 10)["items"]), 3)
 
     def test_first_observation_and_archive_binding(self):
         first = self.observe()

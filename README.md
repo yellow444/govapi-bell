@@ -126,6 +126,14 @@ GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and org
 
 For South Africa, import a selected public award from an original National Treasury monthly eTenders file. Bell records when the organization first observed its active status. [GovAPI operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) · [National Treasury source](https://data.etenders.gov.za/Home/ReleasesFiles)
 
+To follow all procurement and award IDs, use a separate archive and repeat with each monthly file.
+
+```sh
+python bell.py --za-monthly ../private/01072026.json --organization office --db ../private/etenders.db --output ../private/etenders.json
+```
+
+The first import records all IDs. Later imports add only previously unseen procurements and awards within each process. The JSON contains the full local history with first observation times. Use the separate selected award workflow above for Core notifications.
+
 For Guyana, use `--public-case gy` with a fixed local alias to archive the first observation of an EIA exemption notice published by the Environmental Protection Agency. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gy/README.md)
 
 For Trinidad and Tobago, `--public-case tt` records the first time your organization sees certificate issuance, an Ack/RFI letter or a clarification letter on a fixed EMA clearance application. Core shows the date printed with the status. [EMA clearance guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/tt/README.md)

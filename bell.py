@@ -24,6 +24,7 @@ from public_case_watch import LI_TRUST, li_trust_observation, KG_AWARD, kg_award
 from korean_document_events import document_snapshot
 from serbian_invoice_changes import invoice_snapshot
 from south_african_procurement_award import CODE as ZA_CODE, LABEL as ZA_LABEL
+import south_african_procurement_award as etenders
 
 
 ORGANIZATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -838,6 +839,8 @@ def read_snapshot(path):
             raise ValueError("Use --madrid to record published actions from local Core.")
         if data.get("service") == "vies":
             raise ValueError("Use --vies to record an explicit counterparty check from local Core.")
+        if data.get("service") == etenders.SERVICE:
+            raise ValueError("Use --za-monthly to import an original Treasury file.")
         if country in ("ir", "ls"):
             raise ValueError(f"Read the selected invoice through --provider-events {country}.")
         if country == "np" and (environment not in ("test", "prod") or data.get("environment_source") != "operator-declared"):
@@ -978,6 +981,12 @@ def ingest(db, snapshot):
             raise ValueError("Use a separate database for Madrid and other country services.")
         connection.execute("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, subject TEXT NOT NULL, received_at TEXT NOT NULL)")
         items = [(item["id"], item["subject"], item["received_at"]) for item in snapshot["items"]]
+        if scope[0] == "za":
+            monthly = snapshot.get("service") == etenders.SERVICE
+            if new_context and monthly:
+                connection.execute("CREATE TABLE za_monthly (id INTEGER PRIMARY KEY)")
+            elif not new_context and monthly != bool(etenders.has_archive(connection)):
+                raise ValueError("Use separate archives for eTenders monthly observations and selected awards.")
         if snapshot.get("service") == mdex.SERVICE:
             report = mdex.save(connection, snapshot, new_context)
             connection.commit()
@@ -1003,7 +1012,8 @@ def ingest(db, snapshot):
             raise ValueError("Use separate archives for KSeF sender receipts and buyer observations.")
         single_case = pl_buyer or scope[0] in ("ne", "bd", "bh", "kr", "la", "ae", "cn", "bt", "ki", "gh", "ma", "mn", "mo", "ng", "pg", "sb", "to", "vc", "lr", "xk", "kg", "bs", "li", "kw", "uz", "sz", "lc", "az", "mh", "sc", "gm", "ir", "ls", "kh", "tl", "sn", "by", "bf", "gd", "us", "ad", "et", "dj", "ba", *SEQUENCED_SOURCES, "be", "mz", "cm", "ss", "gw", "ni", "lb", "sl", *WIPO_CASES) or scope[0] in (*PILOT_ALIASES, "ws", "vu", "bg", "bo", "gr", "hu", "jp", "pe", "ph", "pt", "ro", "rs", "rw", "tn") and scope[2] == "test"
         single_case = single_case or gebiz
-        if (scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[0] != "sg" and scope[2] == "prod") or single_case:
+        public_case = scope[0] in (*PUBLIC_COUNTRIES, "ua", "za") and scope[0] != "sg" and scope[2] == "prod"
+        if single_case or (public_case and snapshot.get("service") != etenders.SERVICE):
             alias, binding = snapshot["case_binding"]
             connection.execute("CREATE TABLE IF NOT EXISTS public_cases (alias TEXT PRIMARY KEY, binding TEXT NOT NULL)")
             if single_case and connection.execute("SELECT 1 FROM messages LIMIT 1").fetchone():
@@ -1321,6 +1331,8 @@ def ingest(db, snapshot):
     if single_case:
         feed["case_binding"] = binding
     feed.update(public_attribution(scope[0], scope[2], rows))
+    if snapshot.get("service") == etenders.SERVICE:
+        feed.update(etenders.ATTRIBUTION)
     if scope[0] == "ir":
         feed["environment_source"] = iran_source
     if scope[0] in ("ls", "rw", "ne", "tn"):
@@ -1344,6 +1356,8 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if scope["country"] == "za" and etenders.has_archive(connection):
+            return {**feed, **etenders.ATTRIBUTION}
         if mdex.has_archive(connection):
             return mdex.archive(connection, feed)
         if vies.has_archive(connection):
@@ -1381,6 +1395,7 @@ def main():
     parser.add_argument("--db", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
+    mode.add_argument("--za-monthly", type=Path, help="Observe procurement and award IDs in a Treasury monthly JSON file.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
     mode.add_argument("--madrid", metavar="OFFICE", help="Record published Madrid protection actions for one configured mark and office.")
     mode.add_argument("--mdex", choices=mdex.COUNTRIES, help="Record a retained CARICOM MDEX TEST voyage receipt.")
@@ -1420,11 +1435,19 @@ def main():
             parser.error("Use prod for France or Ukraine and test for the other provider event adapters.")
         if args.core_port is not None and not 1 <= args.core_port <= 65535:
             parser.error("--core-port must be between 1 and 65535.")
+    elif args.za_monthly:
+        if not ORGANIZATION.fullmatch(args.organization or "") or any(
+                value is not None for value in (args.reference, args.environment, args.core_port)):
+            parser.error("Use --organization with the monthly eTenders file.")
     elif any(value is not None for value in (args.reference, args.organization, args.environment, args.core_port)):
         parser.error("Provider options require a provider lookup mode.")
     if args.limit is not None and (not args.read or not 1 <= args.limit <= 100):
         parser.error("--limit must be between 1 and 100 and requires --read.")
     paths = [args.db.resolve(), *(Path(p).resolve() for p in (args.input, args.output) if p not in (None, "-"))]
+    if args.za_monthly:
+        paths.append(args.za_monthly.resolve())
+        if any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
+            parser.error("Keep eTenders data and archives outside the Bell checkout.")
     if args.madrid and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
         parser.error("Keep the Madrid database and export outside the Bell checkout.")
     if args.mdex and any(path.is_relative_to(Path(__file__).resolve().parent) for path in paths):
@@ -1441,6 +1464,8 @@ def main():
         else:
             if args.madrid:
                 source = madrid.lookup(country, args.reference, args.organization, args.environment, args.core_port or 8765)
+            elif args.za_monthly:
+                source = etenders.monthly_snapshot(args.za_monthly, args.organization)
             elif args.vies:
                 source = vies.lookup(country, args.reference, args.organization, args.environment, args.core_port or 8765)
             elif country:
