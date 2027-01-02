@@ -280,6 +280,8 @@ The first read records a baseline. Repeat the command to compare the record fiel
 
 For a procedure, map `my-procedure` to `procedure:2797208` in Core and use that alias with its own database and export. Bell tracks the source status, submission deadline, bid opening and the full set of award and termination notices. Each observation retains both kinds when present, as for `procedure:2767307`. Reordering the notices alone adds no observation.
 
+For lots, map `my-lots` to `lots:2797208` in Core and use a separate database and export. Bell tracks each lot ID, number, status, estimated value, submission and documentation deadlines, bid opening, complaint flag and CPV codes including the main code flag. Each observation includes numbered lots and separate unnumbered rows. A change to one lot triggers a new snapshot. Reordering alone does not.
+
 
 ### Brunei Court of Appeal
 
