@@ -987,6 +987,8 @@ def ingest(db, snapshot):
                 connection.execute("CREATE TABLE za_monthly (id INTEGER PRIMARY KEY)")
             elif not new_context and monthly != bool(etenders.has_archive(connection)):
                 raise ValueError("Use separate archives for eTenders monthly observations and selected awards.")
+            if monthly:
+                items.extend(etenders.contract_events(connection, snapshot))
         if snapshot.get("service") == mdex.SERVICE:
             report = mdex.save(connection, snapshot, new_context)
             connection.commit()
@@ -1395,7 +1397,7 @@ def main():
     parser.add_argument("--db", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", help="Snapshot path or - for stdin.")
-    mode.add_argument("--za-monthly", type=Path, help="Observe procurement and award IDs in a Treasury monthly JSON file.")
+    mode.add_argument("--za-monthly", type=Path, help="Observe procurement, award and contract changes in Treasury monthly JSON.")
     mode.add_argument("--read", action="store_true", help="Read recent messages from an existing archive.")
     mode.add_argument("--madrid", metavar="OFFICE", help="Record published Madrid protection actions for one configured mark and office.")
     mode.add_argument("--mdex", choices=mdex.COUNTRIES, help="Record a retained CARICOM MDEX TEST voyage receipt.")
