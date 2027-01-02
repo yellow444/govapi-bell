@@ -1187,7 +1187,8 @@ def ba_event(value):
 HK_SOURCE = "DATA.GOV.HK · Planning Applications Considered by the Town Planning Board · © Town Planning Board, Hong Kong SAR Government"
 HK_DECISIONS = (
     "Agreed", "Approved", "Approved/Agreed", "Approved on a temporary basis", "Approved with condition(s)",
-    "Approved with condition(s) on a temporary basis", "Deferred", "Not agreed", "Not to consider",
+    "Approved with condition(s) on a temporary basis", "Deferred", "Deferred by Town Planning Board",
+    "Not agreed", "Not to consider",
     "Partially agreed", "Partially approved", "Partially approved/Partially agreed", "Rejected", "Rejected/Not agreed",
 )
 
@@ -1253,11 +1254,17 @@ def dated_event(country, value):
             raise ValueError("Invalid dated PDF observation.")
         return {"sequence": int(match[1]), "status": PUBLIC_LABELS[country][0],
                 ("decision_date" if country == "bn" else "publication_date"): date.fromisoformat(match[2]).isoformat(), "pdf_sha256": match[3]}
+    section = None
+    if country == "hk" and value.endswith((".S16", ".S17", ".S12A")):
+        value, section = value.rsplit(".", 1)
     match = re.fullmatch(r"([1-9][0-9]{0,8})\.([a-z-]+)\.([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
     if not match or match[2] not in PUBLIC_STATES[country]:
         raise ValueError("Invalid dated public observation.")
-    return {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]],
-            "decision_date": date.fromisoformat(match[3]).isoformat()}
+    event = {"sequence": int(match[1]), "status": PUBLIC_STATES[country][match[2]],
+             "decision_date": date.fromisoformat(match[3]).isoformat()}
+    if section:
+        event["section"] = section
+    return event
 
 
 BE_STATES = ("Instruction", "Octroyé", "Refusé", "Recours")

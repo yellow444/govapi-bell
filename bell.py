@@ -93,7 +93,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if country != "gb" or environment != "test" or not re.fullmatch(r"vat-[0-9a-f]{20}", reference):
             raise ValueError("Select the UK sandbox VAT operation alias from Core.")
         path = "/api/hmrc-vat-test/return/" + reference
-    connection = HTTPConnection("127.0.0.1", port, timeout={"lr": 60, "cm": 150, "ss": 75, "dj": 65, "bn": 65, "sm": 40, "jm": 80, "mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
+    connection = HTTPConnection("127.0.0.1", port, timeout={"hk": 40, "lr": 60, "cm": 150, "ss": 75, "dj": 65, "bn": 65, "sm": 40, "jm": 80, "mz": 45, "gw": 90, "ni": 190, "gm": 45, "sc": 45, "hn": 150, "ae": 60, "kw": 45, "lc": 60, "ph": 35, "pg": 150, "to": 90}.get(country, 20))
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -503,6 +503,26 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if country in SEQUENCED_SOURCES:
             from public_case_watch import sequenced_event
 
+            if country == "hk" and "history" in status:
+                from public_case_watch import status_code
+
+                history = status["history"]
+                if not isinstance(history, list) or not history:
+                    raise ValueError("Expected a nonempty TPB history.")
+                items = []
+                observed = datetime.now(timezone.utc).isoformat()
+                for meeting in history:
+                    if not isinstance(meeting, dict) or meeting.get("status") not in PUBLIC_STATES["hk"].values():
+                        raise ValueError("Invalid TPB decision.")
+                    label = meeting["status"]
+                    value = f"1.{status_code(label)}.{meeting.get('decision_date')}.{meeting.get('section')}"
+                    sequenced_event(country, value)
+                    items.append({"id": f"tpb:{reference}:{value}", "subject": f"{reference} · {label}",
+                                  "received_at": observed})
+                if status_code(label) != code or meeting["decision_date"] != status.get("decision_date"):
+                    raise ValueError("The latest TPB decision does not match the history.")
+                return {"schema": 1, "country": country, "organization": organization, "environment": "prod",
+                        "case_binding": (reference, binding), "items": items, "planning_history": True}
             if country == "lu":
                 from public_case_watch import petition_observation
 
@@ -963,6 +983,37 @@ def has_buyer_binding(connection):
     return connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='public_cases'").fetchone() is not None
 
 
+def planning_changes(connection, alias, items):
+    from public_case_watch import hk_event
+
+    previous = {}
+    sequence = 0
+    for row in connection.execute("SELECT id FROM messages ORDER BY rowid"):
+        event = hk_event(row[0].rsplit(":", 1)[1])
+        if "section" not in event:
+            raise ValueError("Use a separate archive for TPB history.")
+        previous[event["decision_date"], event["section"]] = event["status"]
+        sequence = event["sequence"]
+    seen = set()
+    changes = []
+    for key, subject, observed in items:
+        prefix, value = key.rsplit(":", 1)
+        event = hk_event(value)
+        if (prefix != f"tpb:{alias}" or event["sequence"] != 1 or "section" not in event
+                or subject != f"{alias} · {event['status']}"):
+            raise ValueError("Invalid TPB meeting.")
+        meeting = event["decision_date"], event["section"]
+        if meeting in seen:
+            raise ValueError("Duplicate TPB meeting.")
+        seen.add(meeting)
+        if previous.get(meeting) != event["status"]:
+            sequence += 1
+            changes.append((f"{prefix}:{sequence}.{value.partition('.')[2]}", subject, observed))
+    if not seen or previous.keys() - seen:
+        raise ValueError("Incomplete TPB history. Check the selected quarters.")
+    return changes
+
+
 def ingest(db, snapshot):
     scope = tuple(snapshot[key] for key in ("country", "organization", "environment"))
     with closing(sqlite3.connect(db, isolation_level=None)) as connection:
@@ -1123,7 +1174,11 @@ def ingest(db, snapshot):
                 record = event.split(".", 1)[1]
                 sequence = prior["sequence"] + (record != last.split(".", 1)[1])
                 items = [(f"{prefix}:{sequence}.{record}", subject, observed)]
-        if scope[0] in SEQUENCED_SOURCES:
+        if scope[0] == "hk" and snapshot.get("planning_history"):
+            if scope[2] != "prod":
+                raise ValueError("Expected a public TPB history.")
+            items = planning_changes(connection, alias, items)
+        elif scope[0] in SEQUENCED_SOURCES:
             from public_case_watch import sequenced_event
 
             if scope[2] != "prod" or len(items) != 1:
@@ -1131,6 +1186,8 @@ def ingest(db, snapshot):
             key, subject, observed = items[0]
             prefix, event = key.rsplit(":", 1)
             saved = sequenced_event(scope[0], event)
+            if "section" in saved:
+                raise ValueError("Expected a single quarterly decision.")
             if (prefix != f"{SEQUENCED_SOURCES[scope[0]]}:{alias}" or saved["sequence"] != 1
                     or subject != f"{alias} · {saved['status']}"):
                 raise ValueError("Invalid public snapshot.")

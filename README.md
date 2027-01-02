@@ -331,7 +331,7 @@ Configure the quarter, section and application under a local alias in [Core](htt
 python bell.py --db /private/planning.sqlite --public-case hk --reference my-planning-case --organization office --environment prod --output /private/planning.json
 ```
 
-Bell records the first read and changes to the latest published decision or date within the selected report. Repeating the same result adds nothing. Use a separate archive for a later quarter or a review. Preserve the DATA.GOV.HK and Town Planning Board credit in the feed.
+For a single report Bell records the first read and changes to the latest decision or date. For a history, configure a range such as `2026-Q1..2026-Q3|A/K1/273` in Core. Bell records each meeting by date and statutory section, including S17 reviews. Repeating the same history adds nothing. A revised outcome adds one observation. Extend the end quarter with the same alias, application and start quarter. Use a separate archive for a different selection. Preserve the DATA.GOV.HK and Town Planning Board credit in the feed.
 
 ### Belgium · Brussels OpenPermits
 
