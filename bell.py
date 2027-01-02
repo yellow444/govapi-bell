@@ -65,7 +65,7 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         if environment not in ("specimen", "test", "prod") or not fixed_alias(reference):
             raise ValueError("Select the declared invoice environment and a fixed alias.")
         params["watch"] = "1"
-    if public_read or country == "ua":
+    if public_read or country in ("ua", "za"):
         from public_case_watch import PUBLIC_STATES, fixed_alias
 
         if environment != "prod" or not fixed_alias(reference):
@@ -110,6 +110,8 @@ def provider_snapshot(country, reference, organization, environment, port, *, va
         connection.close()
     if not isinstance(status, dict):
         raise ValueError("Expected a provider status from Core.")
+    if country == "za":
+        return etenders.live_snapshot(status, reference, organization)
     if mdex_receipt:
         return mdex.observation(status, country, organization)
     if by_import:
@@ -859,6 +861,8 @@ def read_snapshot(path):
             raise ValueError("Use --madrid to record published actions from local Core.")
         if data.get("service") == "vies":
             raise ValueError("Use --vies to record an explicit counterparty check from local Core.")
+        if data.get("service") == etenders.LIVE:
+            raise ValueError("Read live Treasury observations through Core using --public-case za.")
         if data.get("service") == etenders.SERVICE:
             raise ValueError("Use --za-monthly to import an original Treasury file.")
         if country in ("ir", "ls"):
@@ -1033,6 +1037,14 @@ def ingest(db, snapshot):
         connection.execute("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, subject TEXT NOT NULL, received_at TEXT NOT NULL)")
         items = [(item["id"], item["subject"], item["received_at"]) for item in snapshot["items"]]
         if scope[0] == "za":
+            live = snapshot.get("service") == etenders.LIVE
+            if not new_context and live != bool(connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name = 'za_live'").fetchone()):
+                raise ValueError("Use separate archives for live and imported eTenders observations.")
+            if live:
+                result = etenders.save_live(connection, snapshot, new_context)
+                connection.commit()
+                return result
             monthly = snapshot.get("service") == etenders.SERVICE
             if new_context and monthly:
                 connection.execute("CREATE TABLE za_monthly (id INTEGER PRIMARY KEY)")
@@ -1415,6 +1427,9 @@ def read_archive(db, limit):
             "SELECT id, subject, received_at FROM messages ORDER BY received_at DESC, id LIMIT ?", (limit,),
         ).fetchall()
         feed = {"schema": 1, **dict(scope), "items": [dict(row) for row in rows]}
+        if scope["country"] == "za" and connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'za_live'").fetchone():
+            return etenders.live_feed(connection, feed)
         if scope["country"] == "za" and etenders.has_archive(connection):
             return {**feed, **etenders.ATTRIBUTION}
         if mdex.has_archive(connection):
@@ -1461,7 +1476,7 @@ def main():
     mode.add_argument("--vies", choices=sorted(vies.ISSUERS),
                       help="Record one manual VIES check on an official TEST example or your own EU transaction counterparty.")
     mode.add_argument("--notify", choices=("gb", "ca", "md"), help="Observe one Notify delivery status through local Core.")
-    mode.add_argument("--public-case", choices=PUBLIC_COUNTRIES,
+    mode.add_argument("--public-case", choices=(*PUBLIC_COUNTRIES, "za"),
                       help="Record the first observation of a fixed public case's published status.")
     mode.add_argument("--ksef-receipt", action="store_true", help="Archive one matched Polish FA(3) TEST receipt from local Core.")
     mode.add_argument("--hmrc-vat-receipt", action="store_true", help="Archive a matched UK sandbox VAT processing receipt.")

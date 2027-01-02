@@ -124,6 +124,14 @@ Copyright 2026 GovAPI Hub contributors.
 
 GovAPI Bell is licensed under [Apache License 2.0](LICENSE). Individuals and organizations can use, modify, and redistribute it, including for commercial projects, under the license terms.
 
+For live South African eTenders supplier tracking, configure a full OCID under a local alias in [Core](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) and run Core. Use a separate database per alias and OCID.
+
+```sh
+python bell.py --public-case za --reference purchase --organization office --environment prod --db ../private/purchase.db --output ../private/purchase.json
+```
+
+Bell records the first supplier list per award and each change to its set of IDs. Reordering or renaming suppliers leaves the set unchanged. A missing award retains its last observation. Read the history in Bell or its JSON export.
+
 For South Africa, import a selected public award from an original National Treasury monthly eTenders file. Bell records when the organization first observed its active status. [GovAPI operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/za/README.md) · [National Treasury source](https://data.etenders.gov.za/Home/ReleasesFiles)
 
 To follow all procurement and award IDs, use a separate archive and repeat with each monthly file.

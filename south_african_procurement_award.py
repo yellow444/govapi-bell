@@ -134,6 +134,65 @@ def has_archive(connection):
     return connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'za_monthly'").fetchone()
 
 
+LIVE = "za-etenders-live"
+LIVE_URL = "https://ocds-api.etenders.gov.za/api/OCDSReleases/release/"
+
+
+def live_snapshot(status, alias, organization):
+    ocid = status.get("ocid")
+    if (status.get("country") != "za" or status.get("environment") != "prod"
+            or not isinstance(ocid, str) or not re.fullmatch(r"ocds-9t57fa-[0-9]{1,32}", ocid)
+            or not isinstance(status.get("awards"), list)):
+        raise ValueError("Invalid Treasury API observation.")
+    awards = {}
+    for award in status["awards"]:
+        number = award.get("id") if isinstance(award, dict) else None
+        if (not isinstance(number, str) or not re.fullmatch(r"[0-9]{1,32}", number)
+                or number in awards or not isinstance(award.get("suppliers"), list)):
+            raise ValueError("Invalid Treasury award.")
+        ids = set()
+        for supplier in award["suppliers"]:
+            key = supplier.get("id") if isinstance(supplier, dict) else None
+            if not isinstance(key, str) or not re.fullmatch(r"[0-9]{1,32}", key) or key in ids:
+                raise ValueError("Invalid Treasury supplier.")
+            ids.add(key)
+        awards[number] = sorted(ids)
+    return {"schema": 1, "country": "za", "organization": organization, "environment": "prod",
+            "service": LIVE, "alias": alias, "ocid": ocid, "suppliers": awards, "items": [],
+            "observed": datetime.now(timezone.utc).isoformat()}
+
+
+def live_feed(connection, feed):
+    binding = connection.execute("SELECT alias, ocid FROM za_live").fetchone()
+    return {**feed, "service": LIVE, "alias": binding["alias"], "ocid": binding["ocid"],
+            "source": ATTRIBUTION["source"], "source_url": LIVE_URL + binding["ocid"]}
+
+
+def save_live(connection, snapshot, new_context):
+    alias, ocid = snapshot["alias"], snapshot["ocid"]
+    if new_context:
+        connection.execute("CREATE TABLE za_live (alias TEXT NOT NULL, ocid TEXT NOT NULL)")
+        connection.execute("INSERT INTO za_live VALUES (?, ?)", (alias, ocid))
+        connection.execute("CREATE TABLE za_suppliers (award TEXT PRIMARY KEY, revision INTEGER, ids TEXT)")
+    if tuple(connection.execute("SELECT alias, ocid FROM za_live").fetchone()) != (alias, ocid):
+        raise ValueError("Use a separate archive for each Treasury OCID and alias.")
+    added = 0
+    for award, ids in snapshot["suppliers"].items():
+        old = connection.execute("SELECT revision, ids FROM za_suppliers WHERE award = ?", (award,)).fetchone()
+        if old and json.loads(old["ids"]) == ids:
+            continue
+        revision = old["revision"] + 1 if old else 1
+        connection.execute("INSERT OR REPLACE INTO za_suppliers VALUES (?, ?, ?)", (award, revision, json.dumps(ids)))
+        key = f"za-suppliers:{alias}:{award}:{revision}"
+        label = "suppliers changed" if old else "first observed"
+        subject = f"{alias} · Award {award} · {label} · " + (", ".join(ids) or "No suppliers published")
+        connection.execute("INSERT INTO messages VALUES (?, ?, ?)", (key, subject, snapshot["observed"]))
+        added += 1
+    rows = connection.execute("SELECT * FROM messages ORDER BY received_at DESC, id")
+    feed = {key: snapshot[key] for key in ("schema", "country", "environment", "organization")}
+    return added, live_feed(connection, {**feed, "items": [dict(row) for row in rows]})
+
+
 def award_binding(raw, expected, alias, org, environment):
     ocid, award_id = expected.get("ocid"), expected.get("award_id")
     if (environment != "prod" or not isinstance(ocid, str) or not re.fullmatch(r"ocds-9t57fa-[0-9]{1,32}", ocid)
