@@ -282,6 +282,8 @@ For a procedure, map `my-procedure` to `procedure:2797208` in Core and use that 
 
 For lots, map `my-lots` to `lots:2797208` in Core and use a separate database and export. Bell tracks each lot ID, number, status, estimated value, submission and documentation deadlines, bid opening, complaint flag and CPV codes including the main code flag. Each observation includes numbered lots and separate unnumbered rows. A change to one lot triggers a new snapshot. Reordering alone does not.
 
+Bell also tracks each criterion by ID, including its type, unit and percentage weight. For `lots:2003969`, the unnumbered row carries price (80%) and delivery (20%). Older observations remain readable and omit `criteria`. The first read with the updated Core adds a baseline with criteria, even if the list is empty. Update Bell before Core.
+
 
 ### Brunei Court of Appeal
 

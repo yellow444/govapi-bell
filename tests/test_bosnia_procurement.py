@@ -51,6 +51,36 @@ class BosniaProcurementTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ingest(db, snapshot)
 
+    def test_lot_criteria_and_legacy_history(self):
+        row = "8~1~Awarded~10_5~_~_~_~0~30192000-11"
+        legacy = "lots.15." + row
+        current = "lots.15.v2." + row + "~2-Price-Currency-80,11-Delivery-Day-20"
+        item = {"received_at": "2026-12-26T00:00:00+00:00", "subject": "record · " + BA_STATES["lots"]}
+        snapshot = {"schema": 1, "country": "ba", "environment": "prod", "organization": "office",
+                    "case_binding": ("record", "a" * 64), "items": [item]}
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "watch.sqlite"
+            for value in (legacy, current, current.replace("80", "79_5"), current.replace("Delivery", "Warranty"),
+                          current.replace("Day", "Month"), current.split(",")[0], current, legacy):
+                item["id"] = "ejn:record:1." + value
+                self.assertEqual(ingest(db, snapshot)[0], 1)
+                self.assertEqual(ingest(db, snapshot)[0], 0)
+            for bad in (current.replace("11-Delivery", "2-Delivery"), current.replace("80", "101"),
+                        current.replace("Day", "Unknown"), current + ".9~_~Awarded~10~_~_~_~0~_"):
+                item["id"] = "ejn:record:1." + bad
+                with self.assertRaises(ValueError):
+                    ingest(db, snapshot)
+            events = [ba_event(item["id"].split(":")[-1]) for item in read_archive(db, 10)["items"]]
+            history = {event["sequence"]: event["lots"][0] for event in events}
+            self.assertNotIn("criteria", history[1])
+            self.assertEqual(history[2]["criteria"], [
+                {"criterion_id": "2", "type": "Price", "value_unit_type": "Currency", "share": "80"},
+                {"criterion_id": "11", "type": "Delivery", "value_unit_type": "Day", "share": "20"}])
+            self.assertEqual(history[3]["criteria"][0]["share"], "79.5")
+            self.assertFalse(history[2]["has_complaint"])
+            self.assertEqual(history[2]["cpv_codes"], [{"code": "30192000-1", "is_main": True}])
+            self.assertEqual(history[2]["estimated_value"], "10.5")
+
     def test_procedure_changes(self):
         stamp = "20261222T2300000000000Z"
         original = f"procedure.27.Announced.{stamp}.27.{stamp}.{stamp}"
