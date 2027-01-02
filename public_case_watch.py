@@ -1050,7 +1050,8 @@ def check_cnmp_identity(previous, current):
 
 
 BA_STATES = {"award": "Award notice published", "termination": "Termination notice published",
-             "contract": "Lot contract recorded", "procedure": "Procedure published"}
+             "contract": "Lot contract recorded", "procedure": "Procedure published",
+             "lots": "Procedure lots published"}
 BA_SOURCE = "Bosnia and Herzegovina · Public Procurement Agency"
 BA_URL = "https://open.ejn.gov.ba/docs/index.html"
 
@@ -1088,14 +1089,48 @@ def ba_procedure(value):
             "outcome_notices": outcomes}
 
 
+def ba_lots(record, rows):
+    if not 1 <= len(rows) <= 100:
+        raise ValueError("Invalid e-Nabavke lot count.")
+    lots, unnumbered = [], []
+    previous = 0
+    for row in rows:
+        identifier, number, stage, amount, deadline, opening, documents, complaint, codes = row.split("~")
+        if (not re.fullmatch(r"[1-9][0-9]{0,9}", identifier) or int(identifier) <= previous
+                or not re.fullmatch(r"_|0|[1-9][0-9]{0,9}", number)
+                or stage not in ("Draft", "Announced", "Terminated", "Awarded")
+                or not re.fullmatch(r"_|(?:0|[1-9][0-9]{0,19})(?:_[0-9]{0,17}[1-9])?", amount)
+                or complaint not in ("0", "1")):
+            raise ValueError("Invalid or unordered e-Nabavke lot.")
+        previous = int(identifier)
+        cpv = []
+        if codes != "_":
+            for entry in codes.split(","):
+                if not re.fullmatch(r"[0-9]{8}-[0-9][01]", entry) or (cpv and entry[:-1] <= cpv[-1]["code"]):
+                    raise ValueError("Invalid or unordered CPV code.")
+                cpv.append({"code": entry[:-1], "is_main": entry[-1] == "1"})
+        lot = {"lot_id": identifier, "number": None if number == "_" else int(number), "status": stage,
+               "estimated_value": None if amount == "_" else amount.replace("_", "."),
+               "submission_deadline": None if deadline == "_" else ba_timestamp(deadline),
+               "bid_opening": None if opening == "_" else ba_timestamp(opening),
+               "documentation_deadline": None if documents == "_" else ba_timestamp(documents),
+               "has_complaint": complaint == "1", "cpv_codes": cpv}
+        (unnumbered if number == "_" else lots).append(lot)
+    return {"status": BA_STATES["lots"], "record_id": record, "procedure_id": record,
+            "lots": lots, "unnumbered_rows": unnumbered}
+
+
 def ba_observation(value):
     if not isinstance(value, str):
         raise ValueError("Invalid e-Nabavke observation.")
-    kind, record, stamp, updated, *details = value.split(".")
+    kind, record, *fields = value.split(".")
     if kind not in BA_STATES or not re.fullmatch(r"[1-9][0-9]{0,9}", record):
         raise ValueError("Invalid e-Nabavke record.")
     if kind == "procedure":
         return ba_procedure(value)
+    if kind == "lots":
+        return ba_lots(record, fields)
+    stamp, updated, *details = fields
     result = {"status": BA_STATES[kind], "record_id": record, "last_updated": ba_timestamp(updated)}
     if kind == "contract":
         authority, supplier, amount = details
