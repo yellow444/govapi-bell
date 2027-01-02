@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bell import ingest, read_archive, read_snapshot
 from receipt_snapshot import snapshot
+from south_african_procurement_award import live_snapshot
 from south_african_procurement_award import CODE, LABEL, LICENSE, POLICY, SOURCE, monthly_snapshot
 
 
@@ -22,6 +23,36 @@ class SouthAfricanAward(unittest.TestCase):
 
     def observe(self):
         return snapshot(self.config, "tracked", json.dumps(self.package))
+
+    def test_live_supplier_changes(self):
+        status = {"country": "za", "environment": "prod", "ocid": self.expected["ocid"],
+                  "awards": [{"id": "1", "suppliers": [{"id": "3"}, {"id": "4"}]},
+                             {"id": "2", "suppliers": [{"id": "5"}]}]}
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "live.db"
+            def observe():
+                return ingest(db, live_snapshot(status, "tracked", "purchasing-team"))[0]
+
+            self.assertEqual(observe(), 2)
+            status["awards"][0]["suppliers"].reverse()
+            self.assertEqual(observe(), 0)
+            omitted = status["awards"].pop()
+            self.assertEqual(observe(), 0)
+            status["awards"].append(omitted)
+            self.assertEqual(observe(), 0)
+            status["awards"][1]["suppliers"] = [{"id": "6"}]
+            self.assertEqual(observe(), 1)
+            status["awards"][1]["suppliers"] = [{"id": "5"}]
+            self.assertEqual(observe(), 1)
+            self.assertEqual(observe(), 0)
+            archive = read_archive(db, 10)
+            self.assertEqual(archive["ocid"], status["ocid"])
+            self.assertEqual(len(archive["items"]), 4)
+            with self.assertRaises(ValueError):
+                ingest(db, self.observe())
+            status["ocid"] = "ocds-9t57fa-7"
+            with self.assertRaises(ValueError):
+                observe()
 
     def test_monthly_observations(self):
         self.release["tender"] = {"id": "0" * 12}
