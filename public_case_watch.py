@@ -1089,13 +1089,40 @@ def ba_procedure(value):
             "outcome_notices": outcomes}
 
 
+def ba_criteria(value, seen):
+    if value == "_":
+        return []
+    criteria = []
+    previous = 0
+    for entry in value.split(","):
+        identifier, kind, unit, share = entry.split("-")
+        if (not re.fullmatch(r"[1-9][0-9]{0,9}", identifier) or int(identifier) <= previous
+                or identifier in seen or len(seen) >= 100
+                or kind not in ("Price", "Warranty", "Delivery")
+                or unit not in ("Currency", "Day", "Month", "Year")
+                or not re.fullmatch(r"100|(?:0|[1-9][0-9]?)(?:_[0-9]{0,17}[1-9])?", share)):
+            raise ValueError("Invalid or unordered e-Nabavke criterion.")
+        previous = int(identifier)
+        seen.add(identifier)
+        criteria.append({"criterion_id": identifier, "type": kind, "value_unit_type": unit,
+                         "share": share.replace("_", ".")})
+    return criteria
+
+
 def ba_lots(record, rows):
+    # Older archives predate the criteria lookup and have nine fields per row.
+    seen = set()
+    with_criteria = rows[:1] == ["v2"]
+    if with_criteria:
+        rows = rows[1:]
     if not 1 <= len(rows) <= 100:
         raise ValueError("Invalid e-Nabavke lot count.")
     lots, unnumbered = [], []
     previous = 0
     for row in rows:
-        identifier, number, stage, amount, deadline, opening, documents, complaint, codes = row.split("~")
+        fields = row.split("~")
+        encoded = fields.pop() if with_criteria else None
+        identifier, number, stage, amount, deadline, opening, documents, complaint, codes = fields
         if (not re.fullmatch(r"[1-9][0-9]{0,9}", identifier) or int(identifier) <= previous
                 or not re.fullmatch(r"_|0|[1-9][0-9]{0,9}", number)
                 or stage not in ("Draft", "Announced", "Terminated", "Awarded")
@@ -1115,6 +1142,8 @@ def ba_lots(record, rows):
                "bid_opening": None if opening == "_" else ba_timestamp(opening),
                "documentation_deadline": None if documents == "_" else ba_timestamp(documents),
                "has_complaint": complaint == "1", "cpv_codes": cpv}
+        if with_criteria:
+            lot["criteria"] = ba_criteria(encoded, seen)
         (unnumbered if number == "_" else lots).append(lot)
     return {"status": BA_STATES["lots"], "record_id": record, "procedure_id": record,
             "lots": lots, "unnumbered_rows": unnumbered}
