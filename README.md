@@ -132,7 +132,7 @@ To follow all procurement and award IDs, use a separate archive and repeat with 
 python bell.py --za-monthly ../private/01072026.json --organization office --db ../private/etenders.db --output ../private/etenders.json
 ```
 
-The first import records all IDs. Later imports add only previously unseen procurements and awards within each process. The JSON contains the full local history with first observation times. Use the separate selected award workflow above for Core notifications.
+The first import records all procurement, award and contract IDs. Later imports add new IDs and record changes to each contract's linked award, status, amount, currency, signing date and period dates. Import files in observation order. Missing contracts leave the last observation intact. Existing monthly archives gain contract tracking on the next import. The JSON contains the local history. Use the separate selected award workflow above for Core notifications.
 
 For Guyana, use `--public-case gy` with a fixed local alias to archive the first observation of an EIA exemption notice published by the Environmental Protection Agency. [Operator guide](https://github.com/yellow444/govapi-core/blob/main/docs/countries/gy/README.md)
 

@@ -1,6 +1,7 @@
 """Observe eTenders identifiers or a selected active award in Treasury monthly JSON."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 import hashlib
 import json
 import re
@@ -15,16 +16,76 @@ ATTRIBUTION = {"service": SERVICE, "source": "National Treasury (South Africa)",
                "source_url": SOURCE + "Home/ReleasesFiles"}
 
 
-def releases(raw):
+def releases(raw, **options):
     from invoice_exchange_receipt import unique_fields
 
-    package = json.loads(raw, object_pairs_hook=unique_fields)
+    package = json.loads(raw, object_pairs_hook=unique_fields, **options)
     if (not isinstance(package, dict) or package.get("Version") != "1.1"
             or package.get("Publisher") != {"Name": ATTRIBUTION["source"], "Uri": SOURCE}
             or package.get("License") != LICENSE or package.get("PublicationPolicy") != POLICY
             or not isinstance(package.get("Releases"), list)):
         raise ValueError("Expected an original National Treasury monthly publication.")
     return package["Releases"]
+
+
+def contract_date(value):
+    if value in (None, "0001-01-01T00:00:00Z"):
+        return None
+    if not isinstance(value, str) or "T" not in value or datetime.fromisoformat(value).tzinfo is None:
+        raise ValueError("Invalid Treasury contract date.")
+    return value
+
+
+def contract_state(contract):
+    if not isinstance(contract, dict) or not all(
+            isinstance(contract.get(k), str) and re.fullmatch(r"[0-9]{1,32}", contract[k])
+            for k in ("id", "awardID")):
+        raise ValueError("Expected Treasury contract and award IDs.")
+    status = contract.get("status")
+    if not isinstance(status, str) or not re.fullmatch(r"[a-zA-Z]{1,32}", status):
+        raise ValueError("Invalid Treasury contract status.")
+    value, period = contract.get("value", {}), contract.get("period", {})
+    if not isinstance(value, dict) or not isinstance(period, dict):
+        raise ValueError("Invalid Treasury contract value or period.")
+    amount, currency = value.get("amount"), value.get("currency")
+    if currency is not None and (not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency)):
+        raise ValueError("Invalid Treasury contract currency.")
+    if amount is not None:
+        if not isinstance(amount, Decimal) or not amount.is_finite() or amount < 0 or currency is None:
+            raise ValueError("Invalid Treasury contract amount.")
+        amount = str(amount)
+    return {"award": contract["awardID"], "status": status, "amount": amount, "currency": currency,
+            "signed": contract_date(contract.get("dateSigned")), "start": contract_date(period.get("startDate")),
+            "end": contract_date(period.get("endDate")), "maximum end": contract_date(period.get("maxExtentDate"))}
+
+
+def changes(old, state):
+    changed = [field for field in state if state[field] != old[field]]
+    if "amount" in changed and state["amount"] is not None and old["amount"] is not None:
+        if Decimal(state["amount"]) == Decimal(old["amount"]):
+            changed.remove("amount")
+    return changed
+
+
+def contract_events(connection, snapshot):
+    connection.execute("CREATE TABLE IF NOT EXISTS za_contracts "
+                       "(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, state TEXT NOT NULL)")
+    for key, state in snapshot["contracts"].items():
+        previous = connection.execute("SELECT revision, state FROM za_contracts WHERE id = ?", (key,)).fetchone()
+        revision = 1
+        if previous:
+            changed = changes(json.loads(previous["state"]), state)
+            if not changed:
+                continue
+            revision = previous["revision"] + 1
+            label = "changed " + ", ".join(changed)
+        else:
+            label = "first observed"
+        connection.execute("INSERT OR REPLACE INTO za_contracts VALUES (?, ?, ?)", (key, revision, json.dumps(state)))
+        _, _, ocid, number = key.split(":")
+        details = " · ".join(f"{field} {value if value is not None else 'unpublished'}" for field, value in state.items())
+        subject = f"Contract {number} for procurement {ocid.rsplit('-', 1)[1]} {label} · {details}"
+        yield f"{key}:{revision}", subject, snapshot["items"][0]["received_at"]
 
 
 def monthly_snapshot(path, organization):
@@ -34,7 +95,8 @@ def monthly_snapshot(path, organization):
         raise ValueError("The monthly file exceeds 64 MiB.")
     observed = datetime.now(timezone.utc).isoformat()
     events = {}
-    for row in releases(raw):
+    contracts = {}
+    for row in releases(raw, parse_int=Decimal, parse_float=Decimal):
         if not isinstance(row, dict) or row.get("tag") != ["compiled"]:
             raise ValueError("Expected compiled eTenders releases.")
         tender = row.get("tender")
@@ -52,9 +114,19 @@ def monthly_snapshot(path, organization):
             if not isinstance(award_id, str) or not re.fullmatch(r"[0-9]{1,32}", award_id):
                 raise ValueError("Expected a Treasury award ID.")
             events[f"za:award:{ocid}:{award_id}"] = f"Award {award_id} for procurement {number} first observed"
+        entries = row.get("contracts", [])
+        if not isinstance(entries, list):
+            raise ValueError("Expected an eTenders contract list.")
+        for contract in entries:
+            state = contract_state(contract)
+            key = f"za:contract:{ocid}:{contract['id']}"
+            if key in contracts and changes(contracts[key], state):
+                raise ValueError("Conflicting observations for this Treasury contract ID.")
+            contracts[key] = state
     if not events:
         raise ValueError("No eTenders procurements in the monthly file.")
     return {"country": "za", "organization": organization, "environment": "prod", "service": SERVICE,
+            "contracts": contracts,
             "items": [{"id": key, "subject": subject, "received_at": observed} for key, subject in events.items()]}
 
 

@@ -52,6 +52,42 @@ class SouthAfricanAward(unittest.TestCase):
                 monthly()
             self.assertEqual(len(read_archive(db, 10)["items"]), 3)
 
+    def test_contract_history_in_existing_monthly_archive(self):
+        self.release["tender"] = {"id": "0" * 12}
+        self.package["Releases"].append(self.release)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "monthly.json"
+            db = path.with_suffix(".db")
+
+            def observe():
+                path.write_text(json.dumps(self.package), encoding="utf-8")
+                return ingest(db, monthly_snapshot(path, "purchasing-team"))[0]
+
+            self.assertEqual(observe(), 2)
+            contract = {"id": "5", "awardID": self.award["id"], "status": "active",
+                        "value": {"amount": 1, "currency": "ZAR"}, "period": {"endDate": "2026-07-29T11:00:00Z"}}
+            self.release["contracts"] = [contract, {**contract, "value": {"amount": 1.0, "currency": "ZAR"}}]
+            self.assertEqual(observe(), 1)
+            self.assertEqual(observe(), 0)
+            self.release["contracts"] = [contract]
+            for key, value in [("status", "cancelled"), ("value", {"amount": 2, "currency": "ZAR"}),
+                               ("dateSigned", "2026-07-28T00:00:00Z"), ("period", {"endDate": "2026-08-01T00:00:00Z"}),
+                               ("status", "active")]:
+                contract[key] = value
+                self.assertEqual(observe(), 1)
+                self.assertEqual(observe(), 0)
+            self.release["contracts"].append({**contract, "status": "cancelled"})
+            with self.assertRaises(ValueError):
+                observe()
+            self.release["contracts"] = []
+            self.assertEqual(observe(), 0)
+            self.release["contracts"] = [contract]
+            self.assertEqual(observe(), 0)
+            items = read_archive(db, 20)["items"]
+            self.assertEqual(len(items), 8)
+            self.assertIn("changed status", items[0]["subject"])
+            self.assertTrue(items[0]["id"].endswith(":5:6"))
+
     def test_first_observation_and_archive_binding(self):
         first = self.observe()
         self.assertEqual(first["items"][0]["subject"], f"tracked · {LABEL}")
